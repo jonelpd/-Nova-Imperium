@@ -62,3 +62,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Motor de tiempo ordenado cronológicamente para eventos de todos los planetas; compatibilidad con partidas y trabajos anteriores.
 - Pruebas JavaScript aisladas: sintaxis, migración v1, finalización de órdenes antiguas y nuevas, investigación, flota, defensa, colonización, guardado y generación de vistas.
 - Pendiente: pruebas en navegador/móvil y despliegue; misiones de nuevas naves, combate, efectos defensivos reales, arte específico y balance. Las investigaciones son desbloqueos únicos y no niveles repetibles.
+
+## Alpha 0.6.1 — Arte hiperrealista: integración preparada
+- Regla de aceptación del usuario: cada elemento nuevo debe incluir su imagen hiperrealista desde su incorporación. No añadir nuevas mecánicas visuales dejando sus ilustraciones para después.
+- Pack HD preparado fuera del repositorio: 17 WebP optimizados (6 edificios, 5 naves, 2 defensas, 4 investigaciones). Carga diferida y manifiesto assets/hd/artwork.js; el juego conserva los gráficos anteriores mientras el manifiesto esté vacío.
+- Código de integración publicado; las imágenes binarias todavía NO se han subido a GitHub. Se deben cargar los 17 WebP y reemplazar artwork.js en assets/hd/.
+- Pruebas aisladas: sintaxis, rutas de edificios, naves, defensa e investigación con manifiesto activo, y gráficos anteriores con manifiesto vacío.
+- Pendiente: 7 investigaciones sin arte propio (ingeniería, impulsos, hiperespacio, espionaje, armamento, escudos, blindaje), planetas, galaxias y recursos. No cerrar fase artística hasta integrar y comprobar en navegador.
