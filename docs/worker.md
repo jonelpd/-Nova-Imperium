@@ -10,3 +10,6 @@ Instalar las migraciones posteriores en orden: research.sql, shipyard.sql, trans
 
 ## Alpha 0.9.4
 Instalar loot.sql después de attacks.sql. No requiere nuevos roles. Los retornos con botín se procesan por el worker habitual; el estado holding espera descarga manual.
+
+## Alpha 0.9.5
+Instalar conquest.sql tras loot.sql. El trabajador militar resuelve intentos de conquista aceptados aun cuando se cierren las banderas. No hay nuevos roles; función de captura interna no concedida a API ni al trabajador directamente.
