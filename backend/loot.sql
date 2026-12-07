@@ -101,7 +101,7 @@ BEGIN
  IF p_request IS NULL OR p_mission IS NULL THEN RAISE EXCEPTION 'Invalid loot request'; END IF;
  now_at:=nova.sync_construction(p_empire);
  data:=jsonb_build_object('missionId',p_mission);
- SELECT kind,request,result INTO prev FROM nova.commands WHERE empire_id=p_empire AND request_id=p_request;
+ SELECT c.kind,c.request,c.result INTO prev FROM nova.commands c WHERE c.empire_id=p_empire AND c.request_id=p_request;
  IF FOUND THEN
    IF prev.kind<>'unload_loot' OR prev.request<>data THEN RAISE EXCEPTION 'Request conflict'; END IF;
    RETURN prev.result;
