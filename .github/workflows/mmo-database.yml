@@ -49,6 +49,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/shipyard.sql
       - name: Install persistent transport
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/transport.sql
+      - name: Install persistent colonization
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/colonization.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -59,3 +61,5 @@ jobs:
         run: python3 backend/test_shipyard.py
       - name: Verify transport chronology, overflow and retries
         run: python3 backend/test_transport.py
+      - name: Verify competing colonies and ark recovery
+        run: python3 backend/test_colonization.py
