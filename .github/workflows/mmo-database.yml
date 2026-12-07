@@ -45,9 +45,13 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/worker-role.sql
       - name: Install research and unified chronology
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/research.sql
+      - name: Install shipyard and defense manufacturing
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/shipyard.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
         run: python3 backend/test_worker.py
       - name: Verify research and technology effects
         run: python3 backend/test_research.py
+      - name: Verify manufacture and inventory
+        run: python3 backend/test_shipyard.py

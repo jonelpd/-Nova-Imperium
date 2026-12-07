@@ -18,3 +18,6 @@ Instalar construction.sql después de economy.sql. POST /v1/empires/:id/commands
 
 ## Alpha 0.8.7
 Instalar worker-role.sql y research.sql después de construction.sql. POST commands kind=research, requestId, planetId (cadena), techId. GET state devuelve research y research_job. El sincronizador histórico sync_construction ahora ordena ambos tipos de evento. No desplegar antes de pruebas; las tecnologías de flotas esperan su motor.
+
+## Alpha 0.8.8
+Instalar shipyard.sql después de research.sql. POST commands kind=manufacture con requestId, planetId (cadena), unitId y quantity (entero 1–100). GET state por planeta devuelve manufacturing e inventory (cantidades como cadenas). Fabricación independiente de construcción/investigación; lote completo a vencimiento. El servidor aplica requisitos, coste y tiempo, no acepta estadísticas del cliente. Worker maneja manufacture; estadísticas del catálogo para futuro combate.
