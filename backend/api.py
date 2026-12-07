@@ -79,9 +79,12 @@ def own_empires(conn, account):
     WHERE e.account_id=%s AND NOT e.npc ORDER BY e.universe_id LIMIT 100""",(account,)).fetchall()
 
 def empire_state(conn, account, empire_id):
-    # One statement gives a consistent snapshot; no balances are computed on the client.
+    if not conn.execute('SELECT id FROM nova.empires WHERE id=%s AND account_id=%s AND NOT npc',(empire_id,account)).fetchone():
+        raise ApiError(404,'Imperio no encontrado')
+    cutoff=conn.execute('SELECT nova.sync_construction(%s) AS cutoff',(empire_id,)).fetchone()['cutoff']
+    # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
-      e.protection_until,statement_timestamp() AS server_time,
+      e.protection_until,%s::timestamptz AS server_time,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'planetId',p.id::text,'galaxy',p.galaxy,'system',p.system_no,'orbit',p.orbit,
         'type',p.planet_type,'homeworld',p.homeworld,
@@ -90,10 +93,11 @@ def empire_state(conn, account, empire_id):
         'productionPerHour',jsonb_build_object('metal',a.metal_per_hour::text,'cristal',a.crystal_per_hour::text,'hidrogeno',a.hydrogen_per_hour::text),
         'energy',jsonb_build_object('generated',a.energy_generated::text,'demand',a.energy_demand::text,'efficiency',a.efficiency::text),
         'storageCapacity',a.storage_capacity::text,
+        'construction',(SELECT ev.payload FROM nova.events ev WHERE ev.empire_id=e.id AND ev.kind='build' AND ev.completed_at IS NULL AND ev.payload->>'planetId'=p.id::text),
         'buildings',COALESCE((SELECT jsonb_object_agg(b.building_id,b.level) FROM nova.buildings b WHERE b.planet_id=p.id),'{}'::jsonb)
-      ) ORDER BY p.id) FROM nova.planets p CROSS JOIN LATERAL nova.project_economy(p.id,statement_timestamp()) a
+      ) ORDER BY p.id) FROM nova.planets p CROSS JOIN LATERAL nova.project_economy(p.id,%s) a
        WHERE p.universe_id=e.universe_id AND p.owner_id=e.id),'[]'::jsonb) AS planets
-      FROM nova.empires e WHERE e.id=%s AND e.account_id=%s AND NOT e.npc""",(empire_id,account)).fetchone()
+      FROM nova.empires e WHERE e.id=%s AND e.account_id=%s AND NOT e.npc""",(cutoff,cutoff,empire_id,account)).fetchone()
     if not row:
         raise ApiError(404,"Imperio no encontrado")
     return {"empire":row,"economyMode":"server-projected"}
@@ -113,6 +117,34 @@ def route(env, account, conn):
         except ValueError:
             raise ApiError(404,"Imperio no encontrado") from None
         return 200,empire_state(conn,account,empire_id)
+    command_match=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/commands",path)
+    if method=="POST" and command_match:
+        try:
+            empire_id=uuid.UUID(command_match.group(1))
+        except ValueError:
+            raise ApiError(404,"Imperio no encontrado") from None
+        body=read_json(env)
+        if set(body)!={"requestId","kind","planetId","buildingId"} or body["kind"]!="build":
+            raise ApiError(400,"Orden inválida")
+        try:
+            if not isinstance(body["requestId"],str) or not isinstance(body["planetId"],str) or not re.fullmatch(r"[1-9][0-9]{0,18}",body["planetId"]):
+                raise ValueError()
+            request_id=uuid.UUID(body["requestId"])
+            planet_id=int(body["planetId"])
+            if planet_id>9223372036854775807 or not isinstance(body["buildingId"],str) or body["buildingId"] not in ("metal","cristal","hidrogeno","solar","laboratorio","astillero"):
+                raise ValueError()
+        except (ValueError,TypeError):
+            raise ApiError(400,"Orden inválida") from None
+        try:
+            result=conn.execute("SELECT nova.queue_construction(%s,%s,%s,%s) AS result",(empire_id,request_id,planet_id,body["buildingId"])).fetchone()["result"]
+        except psycopg.errors.RaiseException as exc:
+            msg=exc.diag.message_primary
+            if msg in ("Empire not found","Planet not found"):
+                raise ApiError(404,"Imperio o planeta no encontrado") from None
+            if msg in ("Request conflict","Construction busy","Maximum level","Insufficient resources","Universe not open"):
+                raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Construction busy":"Construcción en curso","Maximum level":"Nivel máximo","Insufficient resources":"Recursos insuficientes","Universe not open":"Universo cerrado"}[msg]) from None
+            raise
+        return 200,{"construction":result}
     if method=="POST" and path=="/v1/empires":
         universe,race,name=validate_found(read_json(env))
         existing=conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(universe,)).fetchone()
@@ -143,7 +175,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.8.4"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.8.5"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

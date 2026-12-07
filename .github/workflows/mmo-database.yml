@@ -39,5 +39,7 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/economy.sql
       - name: Validate server production and account isolation
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/economy-test.sql
-      - name: Verify onboarding API and simultaneous empire creation
+      - name: Install transactional construction
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/construction.sql
+      - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py

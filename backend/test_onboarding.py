@@ -86,14 +86,57 @@ class TestOnboarding(unittest.TestCase):
             self.assertEqual(c.execute("SELECT count(*) FROM nova.empires WHERE universe_id=%s",(self.u,)).fetchone()[0],2)
             self.assertEqual(c.execute("SELECT count(*) FROM nova.empires WHERE universe_id=%s",(self.last,)).fetchone()[0],1)
             self.assertEqual(c.execute("SELECT count(*) FROM nova.economy a JOIN nova.planets p ON a.planet_id=p.id WHERE p.universe_id=%s",(self.u,)).fetchone()[0],2)
-        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
-            with connect() as c:
-                c.execute("UPDATE nova.economy SET metal=99999999")
+        with connect() as c:
+            self.assertEqual(c.execute("UPDATE nova.economy SET metal=99999999").rowcount,0)
         with psycopg.connect(URL) as c:
             c.execute("CREATE ROLE ci_browser NOLOGIN")
             c.execute("SET ROLE ci_browser")
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 c.execute("SELECT * FROM nova.empires")
+
+    def test_construction(self):
+        def found(token,name):
+            return request("POST","/v1/empires",token,{"universeId":u,"raceId":"aster","name":name})[1]["empire"]
+        with psycopg.connect(URL) as c:
+            u=c.execute("INSERT INTO nova.universes(slug,name) VALUES('ci-build','CI build') RETURNING id").fetchone()[0]
+            c.execute("SELECT nova.seed_universe(%s)",(u,))
+            c.execute("UPDATE nova.universes SET state='open' WHERE id=%s",(u,))
+        alice=found("alice","Builder Alice"); bob=found("bob","Builder Bob")
+        aid=alice["empire_id"]; pid=alice["planet_id"]
+        path=f"/v1/empires/{aid}/commands"
+        body={"requestId":str(uuid.uuid4()),"kind":"build","planetId":str(pid),"buildingId":"metal"}
+        self.assertEqual(request("POST",path,"bob",body)[0],404)
+        self.assertEqual(request("POST",path,"alice",{**body,"planetId":str(bob["planet_id"])})[0],404)
+        self.assertEqual(request("POST",path,"alice",{**body,"cost":0})[0],400)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            responses=list(pool.map(lambda _:request("POST",path,"alice",body),range(4)))
+        self.assertTrue(all(x==responses[0] for x in responses),responses)
+        self.assertEqual(responses[0][0],200)
+        self.assertEqual(responses[0][1]["construction"]["cost"],{"metal":"465","cristal":"186"})
+        self.assertEqual(request("POST",path,"alice",{**body,"buildingId":"solar"})[0],409)
+        self.assertEqual(request("POST",path,"alice",{**body,"requestId":str(uuid.uuid4())})[0],409)
+        with psycopg.connect(URL) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.commands WHERE empire_id=%s",(aid,)).fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.events WHERE empire_id=%s",(aid,)).fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT level FROM nova.buildings WHERE planet_id=%s AND building_id='metal'",(pid,)).fetchone()[0],1)
+            balance=c.execute("SELECT metal FROM nova.economy WHERE planet_id=%s",(pid,)).fetchone()[0]
+            self.assertTrue(Decimal("4535")<=balance<Decimal("4540"),balance)
+            # Simulate two hours before completion and one hour after, no client-controlled time.
+            c.execute("UPDATE nova.economy SET metal=1000,crystal=1000,hydrogen=1000,calculated_at=now()-interval '3 hours' WHERE planet_id=%s",(pid,))
+            c.execute("UPDATE nova.events SET due_at=now()-interval '1 hour' WHERE empire_id=%s",(aid,))
+        state=request("GET",f"/v1/empires/{aid}/state","alice")
+        self.assertEqual(state[0],200,state)
+        p=state[1]["empire"]["planets"][0]
+        self.assertEqual(p["buildings"]["metal"],2)
+        self.assertIsNone(p["construction"])
+        self.assertTrue(Decimal("1528")<=Decimal(p["resources"]["metal"])<Decimal("1530"),p)
+        self.assertEqual(request("GET",f"/v1/empires/{aid}/state","alice")[1]["empire"]["planets"][0]["buildings"]["metal"],2)
+        with psycopg.connect(URL) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.events WHERE empire_id=%s AND completed_at IS NOT NULL",(aid,)).fetchone()[0],1)
+            c.execute("UPDATE nova.economy SET metal=0,crystal=0,calculated_at=now() WHERE planet_id=%s",(pid,))
+        self.assertEqual(request("POST",path,"alice",{**body,"requestId":str(uuid.uuid4()),"buildingId":"laboratorio"})[0],409)
+        with psycopg.connect(URL) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.commands WHERE empire_id=%s",(aid,)).fetchone()[0],1)
 
     def test_batch_100(self):
         with psycopg.connect(URL) as c:
