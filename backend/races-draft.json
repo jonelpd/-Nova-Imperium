@@ -1,0 +1,70 @@
+{
+  "status": "draft-not-enabled",
+  "version": 1,
+  "races": [
+    {
+      "id": "aster",
+      "name": "Terranos de Aster",
+      "identity": "Humanos industriales y exploradores",
+      "strength": "Logística y economía",
+      "tradeoff": "Menor especialización extrema",
+      "artStatus": "pending",
+      "modifiers": {
+        "production": 1.1,
+        "researchTime": 1,
+        "constructionTime": 1,
+        "travelTime": 0.95,
+        "energyDemand": 1,
+        "shield": 1
+      }
+    },
+    {
+      "id": "veyrathi",
+      "name": "Veyrathi",
+      "identity": "Civilización cristalina ancestral",
+      "strength": "Investigación y escudos",
+      "tradeoff": "Construcción más lenta y demanda energética",
+      "artStatus": "pending",
+      "modifiers": {
+        "production": 1,
+        "researchTime": 0.85,
+        "constructionTime": 1.1,
+        "travelTime": 1,
+        "energyDemand": 1.1,
+        "shield": 1.15
+      }
+    },
+    {
+      "id": "kharzul",
+      "name": "Khar'Zul",
+      "identity": "Especie orgánica adaptable de mundos hostiles",
+      "strength": "Expansión y desarrollo rápido",
+      "tradeoff": "Investigaciones avanzadas más lentas",
+      "artStatus": "pending",
+      "modifiers": {
+        "production": 1,
+        "researchTime": 1.15,
+        "constructionTime": 0.85,
+        "travelTime": 0.9,
+        "energyDemand": 0.95,
+        "shield": 0.95
+      }
+    },
+    {
+      "id": "nexari",
+      "name": "Nexari",
+      "identity": "Inteligencia sintética distribuida",
+      "strength": "Automatización industrial",
+      "tradeoff": "Elevada dependencia energética",
+      "artStatus": "pending",
+      "modifiers": {
+        "production": 1.15,
+        "researchTime": 0.95,
+        "constructionTime": 0.95,
+        "travelTime": 1,
+        "energyDemand": 1.25,
+        "shield": 1
+      }
+    }
+  ]
+}

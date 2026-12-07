@@ -1,6 +1,6 @@
 # Nova Imperium — Plan maestro
 
-NovaRise Games · Alpha 0.1
+NovaRise Games · Cliente Alpha 0.7 / desarrollo técnico Alpha 0.8
 
 Objetivo: estrategia espacial persistente inspirada en OGame, con identidad propia, exploración procedural, colonización y conquista.
 
@@ -128,3 +128,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Se reutilizan las ilustraciones hiperrealistas ya creadas del carguero, la sonda y la tecnología de espionaje en las nuevas pantallas y sus informes; no se han añadido entidades sin arte. No se han generado imágenes nuevas en esta entrega. Se mantienen los 44 recursos gráficos y el guardado local anterior.
 - Pruebas JavaScript aisladas: sintaxis, migración, carga inválida, límite de capacidad, despacho, reserva de unidades, entrega, retorno, reconocimiento durante ausencia, exceso de almacenamiento, descarga, recarga de informes y rutas de arte. Pendiente prueba integral en navegador móvil y confirmación de Pages.
 - Próxima entrega: civilizaciones autónomas, con identidad visual propia e informes de inteligencia; después combate, saqueos y conquista. No cerrar la fase 0.7 completa hasta verificar estas funciones.
+
+## Alpha 0.8 — Primera entrega de arquitectura multijugador
+- Esquema PostgreSQL privado en backend/schema.sql: universos, razas, imperios, planetas, economía, edificios, investigación, inventario, comandos, eventos e informes. Fundación transaccional y mapa determinista compatible con coordenadas del prototipo.
+- Catálogo provisional de cuatro razas y multiplicadores en backend/races-draft.json. Razas deshabilitadas hasta completar arte y balance.
+- Contrato de API, seguridad, concurrencia y criterios de carga en docs/arquitectura-multijugador.md. Pruebas SQL preparadas en backend/schema-test.sql.
+- Comprobaciones en JavaScript: catálogo, protección RLS declarada y equivalencia matemática del hash en los 50356 planetas previstos (8451 terrestres). SQL aún no ejecutado en PostgreSQL. No hay API ni infraestructura dedicada activa.
+- Cliente Alpha 0.7 y 44 ilustraciones sin modificaciones; no se ha contratado infraestructura ni tocado otros proyectos. Próximo: entorno de desarrollo aislado, ejecutar pruebas SQL y de concurrencia, autenticación e interfaz de elección de raza con ilustraciones propias.
