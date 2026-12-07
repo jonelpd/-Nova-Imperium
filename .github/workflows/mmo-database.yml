@@ -55,6 +55,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/espionage.sql
       - name: Install gated PvP and bilateral battle transactions
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/attacks.sql
+      - name: Install battle loot and orbital recovery
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/loot.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -73,3 +75,5 @@ jobs:
         run: python3 backend/test_combat.py
       - name: Verify bilateral battles, protection, reservation and return
         run: python3 backend/test_attacks.py
+      - name: Verify loot allocation, conservation, overflow and retries
+        run: python3 backend/test_loot.py

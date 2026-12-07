@@ -7,3 +7,6 @@ No se debe abrir un servidor de desarrollo a Internet. Antes de beta: auditoría
 
 ## Alpha 0.9.3
 Instalar las migraciones posteriores en orden: research.sql, shipyard.sql, transport.sql, colonization.sql, espionage.sql y attacks.sql. El login del worker necesita permiso SET ROLE para nova_battle_worker, además de los dos roles anteriores. No conceder este rol a la API. El worker drena ataques pendientes incluso si NOVA_PVP_ENABLED no está definido o vale 0. Mantener PvP deshabilitado hasta completar validación y auditoría.
+
+## Alpha 0.9.4
+Instalar loot.sql después de attacks.sql. No requiere nuevos roles. Los retornos con botín se procesan por el worker habitual; el estado holding espera descarga manual.

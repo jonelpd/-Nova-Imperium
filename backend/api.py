@@ -235,6 +235,24 @@ def attack_command(conn,empire_id,body):
         raise
     return 200,{"attack":result}
 
+def unload_loot_command(conn,empire_id,body):
+    try:
+        if set(body)!={"kind","requestId","missionId"} or not isinstance(body["requestId"],str) or not isinstance(body["missionId"],str):
+            raise ValueError()
+        rid,mid=uuid.UUID(body["requestId"]),uuid.UUID(body["missionId"])
+    except (ValueError,TypeError):
+        raise ApiError(400,"Orden de descarga inválida") from None
+    try:
+        result=conn.execute("SELECT nova.retry_loot(%s,%s,%s) AS result",(empire_id,rid,mid)).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Mission not found"):
+            raise ApiError(404,"Imperio o misión no encontrado") from None
+        if msg in ("Request conflict","Mission not holding"):
+            raise ApiError(409,"Orden en conflicto o flota no está en órbita") from None
+        raise
+    return 200,{"loot":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
@@ -269,6 +287,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if kind=="unload_loot":
+            return unload_loot_command(conn,empire_id,body)
         if kind=="attack":
             return attack_command(conn,empire_id,body)
         if kind=="spy":
@@ -339,7 +359,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.3"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.4"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
