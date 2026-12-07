@@ -66,6 +66,20 @@ class BattleTests(unittest.TestCase):
             self.assertEqual(status,200,data)
             self.assertEqual(data["empire"]["reports"][0]["payload"]["outcome"],"attacker")
         self.assertEqual(request("GET",f"/v1/empires/{aid}/state","bob")[0],404)
+        # Protection may change during transit. Close admissions and still drain.
+        new={**body,"requestId":str(uuid.uuid4()),"fleet":{"fragata":1}}
+        with patch.dict(os.environ,{"NOVA_PVP_ENABLED":"1"}):
+            self.assertEqual(request("POST",path,"alice",new)[0],200)
+        with psycopg.connect(URL) as c:
+            c.execute("UPDATE nova.empires SET protection_until=now()+interval '1 day' WHERE id=%s",(bid,))
+            c.execute("UPDATE nova.attacks SET arrive_at=now()-interval '2 seconds',return_at=now()-interval '1 second' WHERE empire_id=%s AND mission_id=%s",(aid,new["requestId"]))
+            c.execute("UPDATE nova.events SET due_at=now()-CASE WHEN kind='attack_arrival' THEN interval '2 seconds' ELSE interval '1 second' END WHERE empire_id=%s AND request_id=%s",(aid,new["requestId"]))
+        with patch.dict(os.environ,{"NOVA_PVP_ENABLED":"0"}):
+            Worker(factory).once()
+        with psycopg.connect(URL) as c:
+            self.assertEqual(c.execute("SELECT phase FROM nova.attacks WHERE empire_id=%s AND mission_id=%s",(aid,new["requestId"])).fetchone()[0],"done")
+            self.assertEqual(c.execute("SELECT quantity FROM nova.inventory WHERE planet_id=%s AND unit_id='fragata'",(origin,)).fetchone()[0],10)
+            self.assertEqual(c.execute("SELECT payload->>'outcome' FROM nova.reports WHERE empire_id=%s ORDER BY id DESC LIMIT 1",(aid,)).fetchone()[0],"cancelled")
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

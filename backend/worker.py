@@ -41,8 +41,8 @@ class Worker:
         self.factory,self.batch=factory,batch
         self.retry={}
     def once(self):
-        if os.environ.get('NOVA_PVP_ENABLED')=='1':
-            process_due(self.factory)
+        # Always drain accepted attacks, even when new launches are disabled.
+        process_due(self.factory)
         now=time.monotonic()
         self.retry={k:v for k,v in self.retry.items() if v>now}
         with self.factory() as conn:
