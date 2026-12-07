@@ -8,7 +8,7 @@
       "identity": "Humanos industriales y exploradores",
       "strength": "Logística y economía",
       "tradeoff": "Menor especialización extrema",
-      "artStatus": "pending",
+      "artStatus": "portrait-integrated; faction assets pending",
       "modifiers": {
         "production": 1.1,
         "researchTime": 1,
@@ -16,7 +16,8 @@
         "travelTime": 0.95,
         "energyDemand": 1,
         "shield": 1
-      }
+      },
+      "portrait": "assets/hd/race-aster.webp"
     },
     {
       "id": "veyrathi",
@@ -24,7 +25,7 @@
       "identity": "Civilización cristalina ancestral",
       "strength": "Investigación y escudos",
       "tradeoff": "Construcción más lenta y demanda energética",
-      "artStatus": "pending",
+      "artStatus": "portrait-integrated; faction assets pending",
       "modifiers": {
         "production": 1,
         "researchTime": 0.85,
@@ -32,7 +33,8 @@
         "travelTime": 1,
         "energyDemand": 1.1,
         "shield": 1.15
-      }
+      },
+      "portrait": "assets/hd/race-veyrathi.webp"
     },
     {
       "id": "kharzul",
@@ -40,7 +42,7 @@
       "identity": "Especie orgánica adaptable de mundos hostiles",
       "strength": "Expansión y desarrollo rápido",
       "tradeoff": "Investigaciones avanzadas más lentas",
-      "artStatus": "pending",
+      "artStatus": "portrait-integrated; faction assets pending",
       "modifiers": {
         "production": 1,
         "researchTime": 1.15,
@@ -48,7 +50,8 @@
         "travelTime": 0.9,
         "energyDemand": 0.95,
         "shield": 0.95
-      }
+      },
+      "portrait": "assets/hd/race-kharzul.webp"
     },
     {
       "id": "nexari",
@@ -56,7 +59,7 @@
       "identity": "Inteligencia sintética distribuida",
       "strength": "Automatización industrial",
       "tradeoff": "Elevada dependencia energética",
-      "artStatus": "pending",
+      "artStatus": "portrait-integrated; faction assets pending",
       "modifiers": {
         "production": 1.15,
         "researchTime": 0.95,
@@ -64,7 +67,8 @@
         "travelTime": 1,
         "energyDemand": 1.25,
         "shield": 1
-      }
+      },
+      "portrait": "assets/hd/race-nexari.webp"
     }
   ]
 }

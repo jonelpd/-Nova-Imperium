@@ -135,3 +135,8 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Contrato de API, seguridad, concurrencia y criterios de carga en docs/arquitectura-multijugador.md. Pruebas SQL preparadas en backend/schema-test.sql.
 - Comprobaciones en JavaScript: catálogo, protección RLS declarada y equivalencia matemática del hash en los 50356 planetas previstos (8451 terrestres). SQL aún no ejecutado en PostgreSQL. No hay API ni infraestructura dedicada activa.
 - Cliente Alpha 0.7 y 44 ilustraciones sin modificaciones; no se ha contratado infraestructura ni tocado otros proyectos. Próximo: entorno de desarrollo aislado, ejecutar pruebas SQL y de concurrencia, autenticación e interfaz de elección de raza con ilustraciones propias.
+
+## Alpha 0.8.1 — Identidad visual y selección preliminar
+- Cuatro retratos hiperrealistas originales recortados de una composición 2x2, optimizados WebP e integrados en razas.html y el manifiesto (48 imágenes). La pantalla permite elegir raza y previsualizar nombre imperial, ventajas y contrapartidas. Enlace desde Alpha 0.7; no modifica localStorage ni funda un imperio real.
+- Catálogo de razas actualizado con rutas de retratos. Las razas siguen deshabilitadas en servidor hasta completar arte específico, balance y autenticación.
+- Script backend/run-schema-tests.sh preparado para PostgreSQL desechable. Rechaza una base que ya contenga el esquema nova. Sin ejecución SQL todavía; no hay servidor dedicado. Pendientes: pruebas reales, alta autenticada, arte de unidades/edificios propios de raza, selección conectada a servidor y pruebas en navegador.
