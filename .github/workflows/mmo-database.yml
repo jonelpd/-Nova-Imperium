@@ -53,6 +53,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/colonization.sql
       - name: Install restricted reconnaissance and espionage
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/espionage.sql
+      - name: Install gated PvP and bilateral battle transactions
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/attacks.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -69,3 +71,5 @@ jobs:
         run: python3 backend/test_espionage.py
       - name: Verify deterministic combat, conservation and catalog parity
         run: python3 backend/test_combat.py
+      - name: Verify bilateral battles, protection, reservation and return
+        run: python3 backend/test_attacks.py

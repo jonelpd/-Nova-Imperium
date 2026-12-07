@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 log = logging.getLogger(__name__)
 
@@ -85,6 +86,7 @@ def empire_state(conn, account, empire_id):
     # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
       e.protection_until,%s::timestamptz AS server_time,
+      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' - 'defender_id' ORDER BY m.arrive_at,m.mission_id) FROM nova.attacks m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS attacks,
       COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
       (SELECT count(*) FROM nova.explored_systems x WHERE x.empire_id=e.id) AS explored_count,
       COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
@@ -203,6 +205,36 @@ def spy_command(conn,empire_id,body):
         raise
     return 200,{"spy":result}
 
+def attack_command(conn,empire_id,body):
+    if os.environ.get("NOVA_PVP_ENABLED")!="1":
+        raise ApiError(403,"Operaciones militares desactivadas")
+    try:
+        if set(body)!={"kind","requestId","planetId","targetId","fleet"} or not isinstance(body["requestId"],str):
+            raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        def planet(v):
+            if not isinstance(v,str) or not re.fullmatch(r"[1-9][0-9]{0,18}",v) or int(v)>9223372036854775807:
+                raise ValueError()
+            return int(v)
+        origin,target=planet(body["planetId"]),planet(body["targetId"])
+        fleet=body["fleet"]
+        if origin==target or not isinstance(fleet,dict) or not fleet or set(fleet)-{"caza","fragata","carguero"} or not set(fleet)&{"caza","fragata"} or any(type(v) is not int or not 1<=v<=1000 for v in fleet.values()) or sum(fleet.values())>1000:
+            raise ValueError()
+    except (ValueError,TypeError):
+        raise ApiError(400,"Orden militar inválida") from None
+    try:
+        result=conn.execute("SELECT nova.queue_attack(%s,%s,%s,%s,%s) AS result",(empire_id,rid,origin,target,Jsonb(fleet))).fetchone()["result"]
+    except psycopg.errors.SerializationFailure:
+        raise ApiError(409,"Operación en resolución; reintenta") from None
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Planet not found"):
+            raise ApiError(404,"Imperio o planeta no encontrado") from None
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Target unavailable":"Objetivo no disponible","Empire protected":"Protección inicial activa","Attack prerequisites":"Tecnología militar requerida","Fleet limit":"Límite de flotas militares","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente","Invalid fleet":"Flota inválida"}
+        if msg in messages: raise ApiError(409,messages[msg]) from None
+        raise
+    return 200,{"attack":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
@@ -237,6 +269,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if kind=="attack":
+            return attack_command(conn,empire_id,body)
         if kind=="spy":
             return spy_command(conn,empire_id,body)
         if kind=="colonize":
@@ -305,7 +339,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.1"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.3"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
@@ -317,6 +351,8 @@ def make_app(auth=verify_token, connect=db_connect):
                     status,payload=route(env,account,conn)
         except ApiError as exc:
             status,payload=exc.status,{"error":exc.message}
+        except psycopg.errors.SerializationFailure:
+            status,payload=409,{"error":"Evento en resolución; reintenta"}
         except (psycopg.Error,KeyError):
             log.error("Onboarding request failed")
             status,payload=503,{"error":"Servicio temporalmente no disponible"}
