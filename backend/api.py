@@ -85,6 +85,8 @@ def empire_state(conn, account, empire_id):
     # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
       e.protection_until,%s::timestamptz AS server_time,
+      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
+      (SELECT count(*) FROM nova.explored_systems x WHERE x.empire_id=e.id) AS explored_count,
       COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
       COALESCE((SELECT jsonb_agg(to_jsonb(t) - 'empire_id' - 'universe_id' ORDER BY t.arrive_at,t.mission_id) FROM nova.transports t WHERE t.empire_id=e.id AND t.phase<>'done'),'[]'::jsonb) AS transports,
       COALESCE((SELECT jsonb_agg(q ORDER BY q.id DESC) FROM (SELECT id,created_at,payload FROM nova.reports WHERE empire_id=e.id ORDER BY id DESC LIMIT 100) q),'[]'::jsonb) AS reports,
@@ -175,6 +177,32 @@ def colonization_command(conn,empire_id,body):
         raise
     return 200,{"colonization":result}
 
+def spy_command(conn,empire_id,body):
+    try:
+        if set(body)!={"kind","requestId","planetId","targetId","quantity"} or not isinstance(body["requestId"],str):
+            raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        def planet(value):
+            if not isinstance(value,str) or not re.fullmatch(r"[1-9][0-9]{0,18}",value) or int(value)>9223372036854775807:
+                raise ValueError()
+            return int(value)
+        origin,target=planet(body["planetId"]),planet(body["targetId"])
+        q=body["quantity"]
+        if origin==target or type(q) is not int or not 1<=q<=100:
+            raise ValueError()
+    except (ValueError,TypeError):
+        raise ApiError(400,"Orden de reconocimiento inválida") from None
+    try:
+        result=conn.execute("SELECT nova.queue_spy(%s,%s,%s,%s,%s) AS result",(empire_id,rid,origin,target,q)).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Planet not found"):
+            raise ApiError(404,"Imperio o planeta no encontrado") from None
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Spy prerequisites":"Tecnología de espionaje o propulsión requerida","Fleet limit":"Límite de expediciones","Insufficient ships":"Sondas insuficientes","Insufficient resources":"Combustible insuficiente"}
+        if msg in messages: raise ApiError(409,messages[msg]) from None
+        raise
+    return 200,{"spy":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
@@ -187,7 +215,8 @@ def route(env, account, conn):
         if u>9223372036854775807 or s>1000: raise ApiError(404,"Sector no encontrado")
         if not conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(u,)).fetchone(): raise ApiError(404,"Universo no disponible")
         planets=conn.execute("""SELECT p.id::text AS "planetId",p.orbit,p.planet_type AS type,
-          CASE WHEN p.owner_id IS NULL THEN 'free' WHEN e.account_id=%s THEN 'own' ELSE 'occupied' END AS status
+          CASE WHEN p.owner_id IS NULL THEN 'free' WHEN e.account_id=%s THEN 'own' ELSE 'occupied' END AS status,
+          EXISTS(SELECT 1 FROM nova.explored_systems x WHERE x.universe_id=p.universe_id AND x.galaxy=p.galaxy AND x.system_no=p.system_no) AS explored
           FROM nova.planets p LEFT JOIN nova.empires e ON e.id=p.owner_id AND e.universe_id=p.universe_id
           WHERE p.universe_id=%s AND p.galaxy=%s AND p.system_no=%s ORDER BY p.orbit""",(account,u,g,s)).fetchall()
         return 200,{"planets":planets}
@@ -208,6 +237,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if kind=="spy":
+            return spy_command(conn,empire_id,body)
         if kind=="colonize":
             return colonization_command(conn,empire_id,body)
         if kind in ("transport","unload"):
@@ -274,7 +305,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.0"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.1"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

@@ -51,6 +51,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/transport.sql
       - name: Install persistent colonization
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/colonization.sql
+      - name: Install restricted reconnaissance and espionage
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/espionage.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -63,3 +65,5 @@ jobs:
         run: python3 backend/test_transport.py
       - name: Verify competing colonies and ark recovery
         run: python3 backend/test_colonization.py
+      - name: Verify spy intelligence, protection and privacy
+        run: python3 backend/test_espionage.py
