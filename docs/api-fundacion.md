@@ -15,3 +15,6 @@ Instalar backend/economy.sql después del esquema y rol. GET state devuelve econ
 
 ## Alpha 0.8.5
 Instalar construction.sql después de economy.sql. POST /v1/empires/:id/commands acepta exactamente {requestId: UUID, kind: "build", planetId: cadena decimal, buildingId: identificador de edificio}. Devuelve coste, duración, nivel objetivo y vencimiento; reintento idéntico devuelve el resultado original. GET state finaliza obras vencidas bajo bloqueo por imperio y calcula producción con las tasas correspondientes a cada tramo temporal. Una obra por planeta. No se aceptan saldos, precios o tiempos del cliente. El rol de servicio de confianza dispone de permisos de escritura con RLS por cuenta; nunca exponer credenciales. No hay trabajador global ni suscripciones todavía; las operaciones se materializan al consultar o enviar una orden. Nivel máximo provisional 20; no se ha conectado la interfaz pública.
+
+## Alpha 0.8.7
+Instalar worker-role.sql y research.sql después de construction.sql. POST commands kind=research, requestId, planetId (cadena), techId. GET state devuelve research y research_job. El sincronizador histórico sync_construction ahora ordena ambos tipos de evento. No desplegar antes de pruebas; las tecnologías de flotas esperan su motor.

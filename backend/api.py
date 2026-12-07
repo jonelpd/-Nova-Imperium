@@ -85,6 +85,8 @@ def empire_state(conn, account, empire_id):
     # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
       e.protection_until,%s::timestamptz AS server_time,
+      COALESCE((SELECT jsonb_object_agg(r.tech_id,r.level) FROM nova.research r WHERE r.empire_id=e.id),'{}'::jsonb) AS research,
+      (SELECT ev.payload FROM nova.events ev WHERE ev.empire_id=e.id AND ev.kind='research' AND ev.completed_at IS NULL) AS research_job,
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'planetId',p.id::text,'galaxy',p.galaxy,'system',p.system_no,'orbit',p.orbit,
         'type',p.planet_type,'homeworld',p.homeworld,
@@ -124,27 +126,30 @@ def route(env, account, conn):
         except ValueError:
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
-        if set(body)!={"requestId","kind","planetId","buildingId"} or body["kind"]!="build":
+        kind=body.get("kind")
+        field="buildingId" if kind=="build" else "techId" if kind=="research" else None
+        if not field or set(body)!={"requestId","kind","planetId",field}:
             raise ApiError(400,"Orden inválida")
         try:
             if not isinstance(body["requestId"],str) or not isinstance(body["planetId"],str) or not re.fullmatch(r"[1-9][0-9]{0,18}",body["planetId"]):
                 raise ValueError()
             request_id=uuid.UUID(body["requestId"])
             planet_id=int(body["planetId"])
-            if planet_id>9223372036854775807 or not isinstance(body["buildingId"],str) or body["buildingId"] not in ("metal","cristal","hidrogeno","solar","laboratorio","astillero"):
+            if planet_id>9223372036854775807 or not isinstance(body[field],str) or body[field] not in (("metal","cristal","hidrogeno","solar","laboratorio","astillero") if kind=="build" else ("propulsion","energia","ingenieria","impulsos","hiperespacio","espionaje","armamento","escudos","blindaje","ia","terraformacion")):
                 raise ValueError()
         except (ValueError,TypeError):
             raise ApiError(400,"Orden inválida") from None
         try:
-            result=conn.execute("SELECT nova.queue_construction(%s,%s,%s,%s) AS result",(empire_id,request_id,planet_id,body["buildingId"])).fetchone()["result"]
+            query="SELECT nova.queue_construction(%s,%s,%s,%s) AS result" if kind=="build" else "SELECT nova.queue_research(%s,%s,%s,%s) AS result"
+            result=conn.execute(query,(empire_id,request_id,planet_id,body[field])).fetchone()["result"]
         except psycopg.errors.RaiseException as exc:
             msg=exc.diag.message_primary
             if msg in ("Empire not found","Planet not found"):
                 raise ApiError(404,"Imperio o planeta no encontrado") from None
-            if msg in ("Request conflict","Construction busy","Maximum level","Insufficient resources","Universe not open"):
-                raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Construction busy":"Construcción en curso","Maximum level":"Nivel máximo","Insufficient resources":"Recursos insuficientes","Universe not open":"Universo cerrado"}[msg]) from None
+            if msg in ("Request conflict","Construction busy","Maximum level","Insufficient resources","Universe not open","Research busy","Research prerequisites","Research completed"):
+                raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Construction busy":"Construcción en curso","Maximum level":"Nivel máximo","Insufficient resources":"Recursos insuficientes","Universe not open":"Universo cerrado","Research busy":"Investigación o cola ocupada","Research prerequisites":"Requisitos tecnológicos pendientes","Research completed":"Tecnología ya investigada"}[msg]) from None
             raise
-        return 200,{"construction":result}
+        return 200,{"construction" if kind=="build" else "research":result}
     if method=="POST" and path=="/v1/empires":
         universe,race,name=validate_found(read_json(env))
         existing=conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(universe,)).fetchone()
@@ -175,7 +180,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.8.5"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.8.7"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
