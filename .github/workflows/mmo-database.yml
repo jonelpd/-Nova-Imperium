@@ -43,3 +43,7 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/construction.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
+      - name: Install autonomous event discovery role
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/worker-role.sql
+      - name: Verify autonomous event worker, rollback and restart
+        run: python3 backend/test_worker.py
