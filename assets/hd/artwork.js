@@ -1,2 +1,1 @@
-// Replace with manifest from the HD art pack when all image files are uploaded.
-window.NOVA_ART = [];
+window.NOVA_ART = ["arca","astillero","carguero","caza","central-solar","extractor-cristal","fragata","generador-escudo","laboratorio","mina-metal","refineria-hidrogeno","sonda","tech-armamento","tech-blindaje","tech-energia","tech-escudos","tech-espionaje","tech-hiperespacio","tech-ia","tech-impulsos","tech-ingenieria","tech-propulsion","tech-terraformacion","torreta"];

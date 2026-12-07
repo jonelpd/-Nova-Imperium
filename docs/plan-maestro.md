@@ -69,3 +69,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Código de integración publicado; las imágenes binarias todavía NO se han subido a GitHub. Se deben cargar los 17 WebP y reemplazar artwork.js en assets/hd/.
 - Pruebas aisladas: sintaxis, rutas de edificios, naves, defensa e investigación con manifiesto activo, y gráficos anteriores con manifiesto vacío.
 - Pendiente: 7 investigaciones sin arte propio (ingeniería, impulsos, hiperespacio, espionaje, armamento, escudos, blindaje), planetas, galaxias y recursos. No cerrar fase artística hasta integrar y comprobar en navegador.
+
+## Alpha 0.6.2 — Activación de arte hiperrealista
+- 24 ilustraciones WebP integradas y activadas en GitHub: 6 edificios, 5 naves, 2 defensas, 11 investigaciones.
+- Seis tecnologías usan recortes de una composición, de menor resolución; ingeniería estructural tiene una ilustración individual.
+- Los 24 hashes Git de los archivos coinciden con los calculados localmente. Prueba aislada del renderizado confirma las 24 rutas.
+- Se conserva el formato de guardado y las mecánicas. Pendiente comprobar despliegue Pages y visualización en móvil.
+- Pendiente arte de planetas, galaxias y recursos. Todo elemento nuevo deberá incluir arte integrado antes de cerrar su fase.
