@@ -87,13 +87,16 @@ def empire_state(conn, account, empire_id):
         'type',p.planet_type,'homeworld',p.homeworld,
         'resources',jsonb_build_object('metal',a.metal::text,'cristal',a.crystal::text,'hidrogeno',a.hydrogen::text),
         'calculatedAt',a.calculated_at,
+        'productionPerHour',jsonb_build_object('metal',a.metal_per_hour::text,'cristal',a.crystal_per_hour::text,'hidrogeno',a.hydrogen_per_hour::text),
+        'energy',jsonb_build_object('generated',a.energy_generated::text,'demand',a.energy_demand::text,'efficiency',a.efficiency::text),
+        'storageCapacity',a.storage_capacity::text,
         'buildings',COALESCE((SELECT jsonb_object_agg(b.building_id,b.level) FROM nova.buildings b WHERE b.planet_id=p.id),'{}'::jsonb)
-      ) ORDER BY p.id) FROM nova.planets p JOIN nova.economy a ON a.planet_id=p.id
+      ) ORDER BY p.id) FROM nova.planets p CROSS JOIN LATERAL nova.project_economy(p.id,statement_timestamp()) a
        WHERE p.universe_id=e.universe_id AND p.owner_id=e.id),'[]'::jsonb) AS planets
       FROM nova.empires e WHERE e.id=%s AND e.account_id=%s AND NOT e.npc""",(empire_id,account)).fetchone()
     if not row:
         raise ApiError(404,"Imperio no encontrado")
-    return {"empire":row,"economyMode":"stored-snapshot"}
+    return {"empire":row,"economyMode":"server-projected"}
 
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
@@ -140,7 +143,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.8.3"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.8.4"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

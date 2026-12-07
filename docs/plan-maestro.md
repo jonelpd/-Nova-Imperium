@@ -153,5 +153,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 ## Alpha 0.8.3 — Estado privado e aislamiento de cuentas
 - Endpoint GET /v1/empires/:id/state: planeta, saldo persistido, edificios, reloj del servidor y protección inicial. Es una instantánea almacenada, no producción multijugador activa.
 - RLS reforzada para imperios, economía y edificios mediante identidad transaccional establecida por el servidor autenticado; no se acepta identidad del cuerpo. El rol sigue siendo de backend de confianza, no de navegador.
-- Pruebas añadidas: intento de leer imperio ajeno, rol sin identidad, acceso limitado a recursos propios y lote de 100 fundaciones distintas con hasta 16 hilos. Autenticación simulada; resultado de CI pendiente. No es una prueba de 100 usuarios conectados en tiempo real.
+- Pruebas añadidas: intento de leer imperio ajeno, rol sin identidad, acceso limitado a recursos propios y lote de 100 fundaciones distintas con hasta 16 hilos. Autenticación simulada; ejecución 47932139350 completada con éxito. No es una prueba de 100 usuarios conectados en tiempo real.
 - Sin cambios en la demo, 48 imágenes ni razas habilitadas; pendiente servidor dedicado y autenticación real.
+
+## Alpha 0.8.4 — Producción persistente calculada en servidor
+- Nueva función PostgreSQL SECURITY INVOKER para proyectar saldos desde el último instante persistido hasta el reloj de servidor. API de estado devuelve saldo, producción/hora, energía, eficiencia y capacidad; las lecturas no modifican balances ni requieren simular cada segundo todos los planetas.
+- Base 120 metal, 80 cristal, 40 hidrógeno/hora por nivel; 100 energía por nivel solar, demanda 20 por nivel de mina, multiplicadores provisionales por raza y almacenamiento 100.000 por recurso. Sin límite temporal adicional al almacenamiento; se protege el saldo existente si supera el límite. Investigación energética, IA y terraformación aún no aplicadas en servidor.
+- Pruebas SQL añadidas: acumulación offline, reloj anterior al último cálculo, falta de energía, energía parcial, multiplicadores, almacenamiento, lecturas sin doble abono y RLS. CI pendiente. Próxima etapa: liquidación transaccional antes de gastar o modificar tasas, cola de construcción y eventos. No se ha desplegado infraestructura ni alterado demo local, razas o 48 imágenes.

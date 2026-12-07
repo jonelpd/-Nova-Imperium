@@ -35,5 +35,9 @@ jobs:
         run: python3 -m pip install -r backend/requirements.txt
       - name: Provision restricted onboarding role
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/onboarding-role.sql
+      - name: Install server economy projection
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/economy.sql
+      - name: Validate server production and account isolation
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/economy-test.sql
       - name: Verify onboarding API and simultaneous empire creation
         run: python3 backend/test_onboarding.py

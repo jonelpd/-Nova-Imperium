@@ -1,5 +1,6 @@
 """Run exclusively against disposable CI database after schema and role setup."""
 import concurrent.futures
+from decimal import Decimal
 import io
 import json
 import os
@@ -64,9 +65,10 @@ class TestOnboarding(unittest.TestCase):
         aid=alice[0]["empire_id"]; bid=bob[0]["empire_id"]
         code,state=request("GET",f"/v1/empires/{aid}/state","alice")
         self.assertEqual(code,200)
-        self.assertEqual(state["economyMode"],"stored-snapshot")
+        self.assertEqual(state["economyMode"],"server-projected")
         self.assertEqual(len(state["empire"]["planets"]),1)
-        self.assertEqual(state["empire"]["planets"][0]["resources"]["metal"],"5000.000000")
+        self.assertGreaterEqual(Decimal(state["empire"]["planets"][0]["resources"]["metal"]),Decimal("5000"))
+        self.assertEqual(Decimal(state["empire"]["planets"][0]["productionPerHour"]["metal"]),Decimal("132"))
         self.assertEqual(state["empire"]["planets"][0]["buildings"]["solar"],1)
         self.assertEqual(request("GET",f"/v1/empires/{bid}/state","alice")[0],404)
         self.assertEqual(request("GET",f"/v1/empires/{aid}/state","bob")[0],404)

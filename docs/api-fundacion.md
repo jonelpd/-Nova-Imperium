@@ -9,3 +9,6 @@
 
 ## Alpha 0.8.3
 GET /v1/empires/:id/state devuelve la instantánea privada del imperio con recursos como cadenas decimales, edificios, coordenadas, server_time y economyMode=stored-snapshot. Todavía no calcula producción offline. Identidad de cuenta se establece mediante set_config local a la transacción; las políticas RLS restringen lecturas de imperios, economía y edificios. El rol de servicio sigue siendo de confianza: nunca exponer credenciales a clientes. Se añaden pruebas de acceso cruzado y lote de 100 fundaciones con 16 hilos como máximo; no implica capacidad de producción.
+
+## Alpha 0.8.4
+Instalar backend/economy.sql después del esquema y rol. GET state devuelve economyMode=server-projected y saldos calculados con statement_timestamp(), producción por hora, energía y capacidad. No se persiste cada lectura; la futura mutación deberá liquidar el saldo y timestamp bajo bloqueo de fila antes de gastar recursos o cambiar tasas. No se permiten aún órdenes económicas por API. Las reglas provisionales de producción y demanda por raza coinciden con el catálogo de diseño; tecnologías y eventos aún pendientes. Las pruebas economy-test.sql corren en CI desechable.
