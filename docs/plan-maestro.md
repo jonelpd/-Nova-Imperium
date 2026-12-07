@@ -53,3 +53,12 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Sin cambios en costes, producción ni formato de guardado.
 - Verificación estática de los siete recursos y su integración; pendiente prueba visual en navegador y despliegue Pages.
 - Próxima fase: ampliar tecnologías, flotas, combate y arte cinematográfico.
+
+## Alpha 0.6 — Evolución tecnológica
+- Once investigaciones imperiales (incluida la propulsión original) con requisitos y costes.
+- Efectos activos: energía +25%, construcción -15%, propulsión de impulsos e hiperespacial, producción +15% y almacenamiento +50%.
+- Astillero: Arca colonizadora, sonda, carguero, caza y fragata. Defensa: torreta láser y generador de escudo. Inventarios por planeta y estadísticas preparatorias.
+- Vista universal sin espiral de fondo; cinco iconos diferenciados.
+- Motor de tiempo ordenado cronológicamente para eventos de todos los planetas; compatibilidad con partidas y trabajos anteriores.
+- Pruebas JavaScript aisladas: sintaxis, migración v1, finalización de órdenes antiguas y nuevas, investigación, flota, defensa, colonización, guardado y generación de vistas.
+- Pendiente: pruebas en navegador/móvil y despliegue; misiones de nuevas naves, combate, efectos defensivos reales, arte específico y balance. Las investigaciones son desbloqueos únicos y no niveles repetibles.
