@@ -46,3 +46,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Nodos galácticos y cabecera móvil compacta con símbolos de recursos.
 - Guardado anterior sin cambios.
 - Pendiente: verificar despliegue, interacción táctil y colonización; arte profesional de edificios y naves, nebulosas avanzadas y distribución estelar plenamente orgánica.
+
+## Alpha 0.5 — Identidad artística: infraestructura
+- Siete ilustraciones SVG originales integradas sin dependencias externas: mina, extractor de cristal, refinería, central solar, laboratorio, astillero y nave colonizadora clase Arca.
+- Tarjetas ilustradas, niveles destacados, botones de ancho completo y pestaña activa visible.
+- Sin cambios en costes, producción ni formato de guardado.
+- Verificación estática de los siete recursos y su integración; pendiente prueba visual en navegador y despliegue Pages.
+- Próxima fase: ampliar tecnologías, flotas, combate y arte cinematográfico.
