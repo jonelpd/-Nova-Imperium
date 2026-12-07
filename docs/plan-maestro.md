@@ -39,3 +39,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Paneles y navegación fija mejorados.
 - Protección contra investigación duplicada entre colonias.
 - Pendiente: pruebas de navegador y rendimiento móvil, ilustraciones de edificios y naves, árbol tecnológico ampliado y logotipo definitivo.
+
+## Alpha 0.4 — Cartografía avanzada
+- Estrellas seleccionables con posiciones deterministas, estados imperial/explorado/desconocido y selección destacada.
+- Zoom 1–3x, arrastre con zoom y centrado.
+- Nodos galácticos y cabecera móvil compacta con símbolos de recursos.
+- Guardado anterior sin cambios.
+- Pendiente: verificar despliegue, interacción táctil y colonización; arte profesional de edificios y naves, nebulosas avanzadas y distribución estelar plenamente orgánica.
