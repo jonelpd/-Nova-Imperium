@@ -31,3 +31,11 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Colonización con viaje temporizado y registro de flotas.
 - Representaciones planetarias CSS y ajustes móviles.
 - Pendiente: pruebas en navegador, migración real, órbitas gráficas, arte realista, despliegue confirmado y auditoría.
+
+## Alpha 0.3 — primera iteración visual
+- Texturas planetarias procedurales Canvas, iluminación y atmósfera.
+- Fondos estelares y espirales galácticas.
+- Órbitas animadas en sistemas explorados, con respeto a movimiento reducido.
+- Paneles y navegación fija mejorados.
+- Protección contra investigación duplicada entre colonias.
+- Pendiente: pruebas de navegador y rendimiento móvil, ilustraciones de edificios y naves, árbol tecnológico ampliado y logotipo definitivo.
