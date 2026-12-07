@@ -44,8 +44,10 @@ BEGIN
    target_level:=(ev.payload->>'targetLevel')::integer;
    IF target_level<>old_level+1 THEN RAISE EXCEPTION 'Invalid construction level'; END IF;
    UPDATE nova.economy SET metal=bal.metal,crystal=bal.crystal,hydrogen=bal.hydrogen,calculated_at=ev.due_at WHERE planet_id=pid;
-   INSERT INTO nova.buildings(planet_id,building_id,level) VALUES(pid,ev.payload->>'buildingId',target_level)
-    ON CONFLICT(planet_id,building_id) DO UPDATE SET level=EXCLUDED.level;
+   UPDATE nova.buildings SET level=target_level WHERE planet_id=pid AND building_id=ev.payload->>'buildingId';
+   IF NOT FOUND THEN
+     INSERT INTO nova.buildings(planet_id,building_id,level) VALUES(pid,ev.payload->>'buildingId',target_level);
+   END IF;
    UPDATE nova.events SET completed_at=ev.due_at WHERE id=ev.id;
  END LOOP;
  RETURN cutoff;
