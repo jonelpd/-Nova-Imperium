@@ -142,3 +142,8 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Script backend/run-schema-tests.sh preparado para PostgreSQL desechable. Rechaza una base que ya contenga el esquema nova. La ejecución SQL se ha validado posteriormente mediante CI; no hay servidor dedicado. Pendientes: pruebas reales, alta autenticada, arte de unidades/edificios propios de raza, selección conectada a servidor y pruebas en navegador.
 
 - CI: workflow `.github/workflows/mmo-database.yml` creado para ejecutar esquema y pruebas secuenciales en PostgreSQL 16 desechable de GitHub Actions. Ejecución asociada al commit e2bd9ebfc99effcbaafd42a4f0040f2421c5132a confirmada como completada con éxito mediante GitHub Actions. Pasan el esquema y las aserciones secuenciales; las pruebas concurrentes quedan pendientes.
+
+## Alpha 0.8.2 — API autenticada y pruebas simultáneas
+- API WSGI candidata, validación de identidad mediante proveedor Auth, listado de imperios propios y fundación transaccional; rol de base de datos restringido. No desplegada.
+- CI ampliada con ocho solicitudes simultáneas de dos cuentas, disputa del último planeta, reintentos y controles de acceso. Autenticación simulada únicamente en pruebas; resultado de CI pendiente de confirmar.
+- No se modifica la demo ni se introducen entidades visuales. Pendiente entorno dedicado, registro e inicio de sesión reales, pruebas con proveedor Auth y conexión del cliente; razas deshabilitadas fuera de pruebas hasta completar arte y balance.

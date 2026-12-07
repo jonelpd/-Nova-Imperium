@@ -1,0 +1,142 @@
+"""Nova Imperium onboarding API, deployment candidate; no production service yet.
+Run behind HTTPS, bounded workers and gateway rate limits. Never use DB owner credentials.
+"""
+import json
+import logging
+import os
+import re
+import uuid
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+import psycopg
+from psycopg.rows import dict_row
+
+log = logging.getLogger(__name__)
+
+class ApiError(Exception):
+    def __init__(self, status, message):
+        self.status, self.message = status, message
+
+def verify_token(token):
+    """Ask configured Auth provider for the user, never trust decoded client claims."""
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+    parsed = urlparse(base)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment or not key.startswith("sb_publishable_"):
+        raise ApiError(503, "Autenticación no configurada")
+    req = Request(base + "/auth/v1/user", headers={"apikey": key, "Authorization": "Bearer " + token, "Accept": "application/json"})
+    try:
+        with urlopen(req, timeout=5) as response:
+            user = json.loads(response.read(65536))
+        if user.get("is_anonymous") or not user.get("email_confirmed_at"):
+            raise ApiError(403, "Se requiere una cuenta de correo verificada")
+        return uuid.UUID(user["id"])
+    except HTTPError as exc:
+        if exc.code in (400,401,403,404):
+            raise ApiError(401, "Sesión inválida") from None
+        raise ApiError(503, "Autenticación temporalmente no disponible") from None
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+        raise ApiError(503, "Autenticación temporalmente no disponible") from None
+
+def db_connect():
+    return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5,
+                          options="-c statement_timeout=5000 -c lock_timeout=3000")
+
+def read_json(env):
+    if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != "application/json":
+        raise ApiError(415, "Se requiere JSON")
+    try:
+        size = int(env.get("CONTENT_LENGTH") or "0")
+        if not 0 < size <= 4096:
+            raise ApiError(413, "Tamaño de solicitud inválido")
+        value = json.loads(env["wsgi.input"].read(size))
+        if not isinstance(value, dict):
+            raise ValueError()
+        return value
+    except (ValueError, UnicodeError):
+        raise ApiError(400, "JSON inválido") from None
+
+def validate_found(body):
+    if set(body) != {"universeId","raceId","name"}:
+        raise ApiError(400, "Parámetros inválidos")
+    universe, race, name = body["universeId"], body["raceId"], body["name"]
+    if type(universe) is not int or not 1 <= universe <= 9223372036854775807:
+        raise ApiError(400, "Universo inválido")
+    if not isinstance(race,str) or not re.fullmatch(r"[a-z][a-z0-9_]{1,31}",race):
+        raise ApiError(400, "Raza inválida")
+    if not isinstance(name,str):
+        raise ApiError(400, "Nombre inválido")
+    name = name.strip()
+    if not 3 <= len(name) <= 40 or any(ord(x)<32 or 127<=ord(x)<=159 or 0xD800<=ord(x)<=0xDFFF for x in name):
+        raise ApiError(400, "Nombre inválido")
+    return universe, race, name
+
+def own_empires(conn, account):
+    return conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,p.id AS planet_id,
+    p.galaxy,p.system_no,p.orbit,e.protection_until
+    FROM nova.empires e JOIN nova.planets p ON p.universe_id=e.universe_id AND p.owner_id=e.id AND p.homeworld
+    WHERE e.account_id=%s AND NOT e.npc ORDER BY e.universe_id LIMIT 100""",(account,)).fetchall()
+
+def route(env, account, conn):
+    method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
+    if method=="GET" and path=="/v1/universes":
+        return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
+    if method=="GET" and path=="/v1/races":
+        return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
+    if method=="GET" and path=="/v1/me/empires":
+        return 200,{"empires":own_empires(conn,account)}
+    if method=="POST" and path=="/v1/empires":
+        universe,race,name=validate_found(read_json(env))
+        existing=conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(universe,)).fetchone()
+        if not existing:
+            raise ApiError(409,"Universo no disponible")
+        try:
+            result=conn.execute("SELECT * FROM nova.found_empire(%s,%s,%s,%s)",(account,universe,race,name)).fetchone()
+        except psycopg.errors.UniqueViolation:
+            raise ApiError(409,"Nombre o imperio ya existente") from None
+        except psycopg.errors.RaiseException as exc:
+            if exc.diag.message_primary in ("Empire already exists","Race not enabled","Universe not accepting new empires","No starting planet currently available"):
+                raise ApiError(409,"Fundación no disponible: "+{"Empire already exists":"imperio ya existente","Race not enabled":"raza no habilitada","Universe not accepting new empires":"universo cerrado","No starting planet currently available":"sin planeta libre; vuelve a intentarlo"}[exc.diag.message_primary]) from None
+            raise
+        return 200,{"empire":result}
+    raise ApiError(404,"Ruta no disponible")
+
+def make_app(auth=verify_token, connect=db_connect):
+    # Test-only dependency injection occurs in Python, never from request data.
+    def app(env,start_response):
+        origin=env.get("HTTP_ORIGIN")
+        allowed=os.environ.get("NOVA_ALLOWED_ORIGIN","")
+        headers=[("Content-Type","application/json; charset=utf-8"),("Cache-Control","no-store"),("X-Content-Type-Options","nosniff"),("Vary","Origin")]
+        if origin and allowed and origin==allowed:
+            headers.extend([("Access-Control-Allow-Origin",allowed),("Access-Control-Allow-Headers","Authorization, Content-Type"),("Access-Control-Allow-Methods","GET, POST, OPTIONS")])
+        try:
+            if origin and origin!=allowed:
+                raise ApiError(403,"Origen no permitido")
+            if env["REQUEST_METHOD"]=="OPTIONS":
+                status,payload=204,None
+            elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
+                status,payload=200,{"service":"nova-onboarding","version":"0.8.2"}
+            else:
+                token=env.get("HTTP_AUTHORIZATION","")
+                if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
+                    raise ApiError(401,"Inicia sesión")
+                account=auth(token[7:])
+                with connect() as conn:
+                    status,payload=route(env,account,conn)
+        except ApiError as exc:
+            status,payload=exc.status,{"error":exc.message}
+        except (psycopg.Error,KeyError):
+            log.error("Onboarding request failed")
+            status,payload=503,{"error":"Servicio temporalmente no disponible"}
+        except Exception:
+            log.error("Unexpected onboarding error")
+            status,payload=500,{"error":"Error interno"}
+        reason={200:"OK",204:"No Content",400:"Bad Request",401:"Unauthorized",403:"Forbidden",404:"Not Found",409:"Conflict",413:"Payload Too Large",415:"Unsupported Media Type",500:"Internal Server Error",503:"Service Unavailable"}[status]
+        body=b"" if payload is None else json.dumps(payload,default=str,ensure_ascii=False).encode("utf-8")
+        headers.append(("Content-Length",str(len(body))))
+        start_response(str(status)+" "+reason,headers)
+        return [body]
+    return app
+
+application=make_app()
