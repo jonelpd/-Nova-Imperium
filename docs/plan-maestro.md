@@ -23,3 +23,11 @@ Mapa galáctico interactivo, economía por planeta, mejoras visuales y pruebas d
 
 ## Limitaciones
 Prototipo local sin servidor; tiempos acelerados y economía compartida. No es todavía un universo multijugador.
+
+## Alpha 0.2
+- Publicado código de mapas universal y sectorial interactivos, 20 sistemas por sector.
+- Economía, edificios, astillero y cola independientes por colonia.
+- Migración del guardado v1: recursos y edificios anteriores se asignan al planeta natal; colonias existentes reciben dotación básica.
+- Colonización con viaje temporizado y registro de flotas.
+- Representaciones planetarias CSS y ajustes móviles.
+- Pendiente: pruebas en navegador, migración real, órbitas gráficas, arte realista, despliegue confirmado y auditoría.
