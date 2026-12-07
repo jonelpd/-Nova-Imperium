@@ -1,0 +1,25 @@
+# Nova Imperium — Plan maestro
+
+NovaRise Games · Alpha 0.1
+
+Objetivo: estrategia espacial persistente inspirada en OGame, con identidad propia, exploración procedural, colonización y conquista.
+
+## Fases
+1. Diseño integral: base conceptual definida.
+2. Universo: prototipo de cinco galaxias y 1000 sistemas por galaxia.
+3. Desarrollo planetario: producción y edificios básicos; pendiente economía independiente.
+4. Investigación: propulsión inicial.
+5. Flotas: nave colonizadora inicial.
+6. Exploración y colonización: prototipo local.
+7. Combate y conquista: pendiente.
+8. Imperios autónomos: pendiente.
+9. Multijugador y diplomacia: pendiente.
+10. Megaconstrucciones: pendiente.
+11. Auditoría y optimización: pendiente.
+12. Publicación e integración: index.html subido; activación de Pages y pruebas pendientes.
+
+## Próxima versión
+Mapa galáctico interactivo, economía por planeta, mejoras visuales y pruebas de guardado y colonización.
+
+## Limitaciones
+Prototipo local sin servidor; tiempos acelerados y economía compartida. No es todavía un universo multijugador.
