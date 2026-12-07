@@ -21,3 +21,6 @@ Instalar worker-role.sql y research.sql después de construction.sql. POST comma
 
 ## Alpha 0.8.8
 Instalar shipyard.sql después de research.sql. POST commands kind=manufacture con requestId, planetId (cadena), unitId y quantity (entero 1–100). GET state por planeta devuelve manufacturing e inventory (cantidades como cadenas). Fabricación independiente de construcción/investigación; lote completo a vencimiento. El servidor aplica requisitos, coste y tiempo, no acepta estadísticas del cliente. Worker maneja manufacture; estadísticas del catálogo para futuro combate.
+
+## Alpha 0.8.9
+Instalar transport.sql después de shipyard.sql. POST commands kind=transport, requestId UUID, planetId/targetId cadenas, quantity entero 1–1000, cargo {metal,cristal,hidrogeno} enteros no negativos. Solo colonias propias, propulsión y cargueros. kind=unload, requestId y missionId UUID para liberar carga orbital. GET state devuelve transports activos y últimos 100 reports. Eventos se procesan cronológicamente con construcción/investigación/fabricación. No hay combate ni pérdida de propiedad de planetas todavía. Si se introduce conquista, deberá adaptarse resolución de destino/origen antes de habilitarla.
