@@ -83,3 +83,11 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - HUD actualizado sin reemplazar las imágenes cada segundo. Modo de movimiento reducido y gráficos de reserva si falta el manifiesto.
 - Integridad de los 20 archivos contrastada con SHA local. Pruebas JavaScript aisladas de rutas y compatibilidad del manifiesto. Pendiente comprobar ejecución visual en móvil y despliegue Pages.
 - Se mantiene la regla: cada elemento nuevo incluye imagen hiperrealista integrada. Próxima fase funcional: misiones de flota, transporte y espionaje; combate y conquista después.
+
+## Alpha 0.7 — Operaciones de flota (primera entrega)
+- Centro de flotas e informes: transporte entre colonias propias mediante cargueros y reconocimiento planetario mediante sondas. Origen, destino, cantidad, combustible, tiempos de ida y vuelta; las naves quedan reservadas hasta regresar.
+- Capacidad inicial de 1.000 unidades por carguero; entrega limitada por almacenamiento, sobrante de regreso y espera en órbita si no cabe en origen. Descarga posterior manual. Los viajes se procesan cronológicamente junto a construcción, investigación y colonización, incluso al volver al juego.
+- Reconocimiento descubre sistemas y registra tipo planetario y, para colonias propias, recursos observados. No hay todavía espionaje de rivales, civilizaciones IA, combate, saqueos ni conquista militar.
+- Se reutilizan las ilustraciones hiperrealistas ya creadas del carguero, la sonda y la tecnología de espionaje en las nuevas pantallas y sus informes; no se han añadido entidades sin arte. No se han generado imágenes nuevas en esta entrega. Se mantienen los 44 recursos gráficos y el guardado local anterior.
+- Pruebas JavaScript aisladas: sintaxis, migración, carga inválida, límite de capacidad, despacho, reserva de unidades, entrega, retorno, reconocimiento durante ausencia, exceso de almacenamiento, descarga, recarga de informes y rutas de arte. Pendiente prueba integral en navegador móvil y confirmación de Pages.
+- Próxima entrega: civilizaciones autónomas, con identidad visual propia e informes de inteligencia; después combate, saqueos y conquista. No cerrar la fase 0.7 completa hasta verificar estas funciones.
