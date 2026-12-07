@@ -6,3 +6,6 @@
 - Pruebas CI usan PostgreSQL 16 desechable y una función de autenticación simulada, nunca un modo de autenticación simulado activable por HTTP. Ocho solicitudes simultáneas, dos cuentas, reintentos, último planeta disputado, datos privados y permisos restringidos. No equivalen a pruebas de capacidad masiva ni validación de Supabase real.
 - Las razas continúan deshabilitadas fuera de CI. No se conectan formularios públicos ni se solicitan credenciales hasta disponer de infraestructura dedicada, configuración Auth y privacidad. El cliente local sigue disponible.
 - Documentación de proveedor: https://supabase.com/docs/guides/auth/users y https://supabase.com/docs/guides/getting-started/api-keys.
+
+## Alpha 0.8.3
+GET /v1/empires/:id/state devuelve la instantánea privada del imperio con recursos como cadenas decimales, edificios, coordenadas, server_time y economyMode=stored-snapshot. Todavía no calcula producción offline. Identidad de cuenta se establece mediante set_config local a la transacción; las políticas RLS restringen lecturas de imperios, economía y edificios. El rol de servicio sigue siendo de confianza: nunca exponer credenciales a clientes. Se añaden pruebas de acceso cruzado y lote de 100 fundaciones con 16 hilos como máximo; no implica capacidad de producción.

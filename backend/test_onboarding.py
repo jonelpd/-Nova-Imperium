@@ -19,6 +19,8 @@ def connect():
 def auth(token):
     if token=="alice": return A
     if token=="bob": return B
+    if token.startswith("load-") and token[5:].isdigit() and 0<=int(token[5:])<100:
+        return uuid.UUID(int=10000+int(token[5:]))
     raise ApiError(401,"Invalid")
 app=make_app(auth,connect)
 def request(method,path,token="alice",body=None):
@@ -59,6 +61,21 @@ class TestOnboarding(unittest.TestCase):
         self.assertEqual(request("GET","/v1/me/empires","alice")[1]["empires"][0]["empire_id"],alice[0]["empire_id"])
         self.assertEqual(len(request("GET","/v1/me/empires","alice")[1]["empires"]),1)
         self.assertEqual(found("alice","Renamed")[0],409)
+        aid=alice[0]["empire_id"]; bid=bob[0]["empire_id"]
+        code,state=request("GET",f"/v1/empires/{aid}/state","alice")
+        self.assertEqual(code,200)
+        self.assertEqual(state["economyMode"],"stored-snapshot")
+        self.assertEqual(len(state["empire"]["planets"]),1)
+        self.assertEqual(state["empire"]["planets"][0]["resources"]["metal"],"5000.000000")
+        self.assertEqual(state["empire"]["planets"][0]["buildings"]["solar"],1)
+        self.assertEqual(request("GET",f"/v1/empires/{bid}/state","alice")[0],404)
+        self.assertEqual(request("GET",f"/v1/empires/{aid}/state","bob")[0],404)
+        with connect() as c:
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM nova.empires").fetchone()["n"],0)
+            c.execute("SELECT set_config('nova.account_id',%s,true)",(str(A),))
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM nova.empires").fetchone()["n"],1)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM nova.economy").fetchone()["n"],1)
+            self.assertEqual(c.execute("SELECT count(*) AS n FROM nova.buildings").fetchone()["n"],4)
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
             jobs=[pool.submit(found,"alice","Last Alice",self.last),pool.submit(found,"bob","Last Bob",self.last)]
             last=[j.result(timeout=20) for j in jobs]
@@ -75,6 +92,23 @@ class TestOnboarding(unittest.TestCase):
             c.execute("SET ROLE ci_browser")
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 c.execute("SELECT * FROM nova.empires")
+
+    def test_batch_100(self):
+        with psycopg.connect(URL) as c:
+            u=c.execute("INSERT INTO nova.universes(slug,name) VALUES('ci-load','CI load') RETURNING id").fetchone()[0]
+            c.execute("SELECT nova.seed_universe(%s)",(u,))
+            c.execute("UPDATE nova.universes SET state='open' WHERE id=%s",(u,))
+        def found(i):
+            return request("POST","/v1/empires",f"load-{i}",{"universeId":u,"raceId":"aster","name":f"Load Empire {i}"})
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            result=list(pool.map(found,range(100)))
+        self.assertTrue(all(x[0]==200 for x in result),[x for x in result if x[0]!=200])
+        self.assertEqual(len({x[1]["empire"]["planet_id"] for x in result}),100)
+        self.assertEqual(len({x[1]["empire"]["empire_id"] for x in result}),100)
+        with psycopg.connect(URL) as c:
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.empires WHERE universe_id=%s",(u,)).fetchone()[0],100)
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.economy a JOIN nova.planets p ON p.id=a.planet_id WHERE p.universe_id=%s",(u,)).fetchone()[0],100)
+        print("100 distinct empires and homeworlds; max 16 worker threads; mock auth.")
 
 if __name__=="__main__":
     unittest.main(verbosity=2)

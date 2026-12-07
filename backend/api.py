@@ -78,6 +78,23 @@ def own_empires(conn, account):
     FROM nova.empires e JOIN nova.planets p ON p.universe_id=e.universe_id AND p.owner_id=e.id AND p.homeworld
     WHERE e.account_id=%s AND NOT e.npc ORDER BY e.universe_id LIMIT 100""",(account,)).fetchall()
 
+def empire_state(conn, account, empire_id):
+    # One statement gives a consistent snapshot; no balances are computed on the client.
+    row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
+      e.protection_until,statement_timestamp() AS server_time,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'planetId',p.id::text,'galaxy',p.galaxy,'system',p.system_no,'orbit',p.orbit,
+        'type',p.planet_type,'homeworld',p.homeworld,
+        'resources',jsonb_build_object('metal',a.metal::text,'cristal',a.crystal::text,'hidrogeno',a.hydrogen::text),
+        'calculatedAt',a.calculated_at,
+        'buildings',COALESCE((SELECT jsonb_object_agg(b.building_id,b.level) FROM nova.buildings b WHERE b.planet_id=p.id),'{}'::jsonb)
+      ) ORDER BY p.id) FROM nova.planets p JOIN nova.economy a ON a.planet_id=p.id
+       WHERE p.universe_id=e.universe_id AND p.owner_id=e.id),'[]'::jsonb) AS planets
+      FROM nova.empires e WHERE e.id=%s AND e.account_id=%s AND NOT e.npc""",(empire_id,account)).fetchone()
+    if not row:
+        raise ApiError(404,"Imperio no encontrado")
+    return {"empire":row,"economyMode":"stored-snapshot"}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
@@ -86,6 +103,13 @@ def route(env, account, conn):
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
     if method=="GET" and path=="/v1/me/empires":
         return 200,{"empires":own_empires(conn,account)}
+    match=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/state",path)
+    if method=="GET" and match:
+        try:
+            empire_id=uuid.UUID(match.group(1))
+        except ValueError:
+            raise ApiError(404,"Imperio no encontrado") from None
+        return 200,empire_state(conn,account,empire_id)
     if method=="POST" and path=="/v1/empires":
         universe,race,name=validate_found(read_json(env))
         existing=conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(universe,)).fetchone()
@@ -116,13 +140,15 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.8.2"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.8.3"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
                     raise ApiError(401,"Inicia sesión")
                 account=auth(token[7:])
                 with connect() as conn:
+                    # Transaction-local identity, derived only from verified authentication.
+                    conn.execute("SELECT set_config('nova.account_id',%s,true)",(str(account),))
                     status,payload=route(env,account,conn)
         except ApiError as exc:
             status,payload=exc.status,{"error":exc.message}
