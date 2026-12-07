@@ -4,7 +4,44 @@ NovaRise Games · Alpha 0.1
 
 Objetivo: estrategia espacial persistente inspirada en OGame, con identidad propia, exploración procedural, colonización y conquista.
 
-## Fases
+## Dirección estratégica vigente — MMORTS y razas (7 de diciembre de 2026)
+
+Requisito confirmado por el creador: Nova Imperium debe ser un juego web multijugador masivo persistente, inspirado en la experiencia de OGame, con elección de raza y asimetría estratégica inspiradas en StarCraft, pero con universo, nombres, arte y mecánicas propios. Esta sección prevalece sobre el orden histórico de fases que aparece más abajo.
+
+### Experiencia de juego
+- Registro e inicio de sesión; selección de universo, raza y nombre del imperio antes de fundar el planeta natal. Al volver, recuperar el mismo imperio; no escoger raza de nuevo en cada sesión. Una raza por imperio y universo inicialmente (propuesta).
+- Universo compartido con tiempo de servidor: ocupación exclusiva de planetas, producción, investigaciones, colonización, misiones, comercio, espionaje y guerras persistentes incluso con el jugador desconectado.
+- Objetivo de diseño: miles de conexiones simultáneas. Propuesta de validación escalonada: 100, 1.000, 5.000 y, si la capacidad y presupuesto lo permiten, 10.000 usuarios concurrentes. Son objetivos de pruebas, no capacidad demostrada. Universos independientes como unidades de aislamiento y expansión; evitar que dividir jugadores impida la interacción dentro de un universo.
+- Civilizaciones NPC en el mismo modelo de propiedad y acciones que los jugadores, sin privilegios ocultos; protección de principiantes, alianzas, diplomacia y clasificaciones.
+
+### Razas iniciales — propuesta creativa pendiente de balance y aprobación
+| Raza | Identidad | Ventaja conceptual | Contrapartida |
+|---|---|---|---|
+| Terranos de Aster | Civilización humana industrial | Economía, logística y adaptación | Menor especialización extrema |
+| Veyrathi | Civilización alienígena de energía y cristales | Investigación y escudos | Mayor coste de unidades avanzadas |
+| Khar'Zul | Especie orgánica de mundos hostiles | Crecimiento y expansión | Menor eficiencia tecnológica avanzada |
+| Nexari | Inteligencia sintética distribuida | Automatización y precisión | Dependencia energética |
+Cada raza tendrá su propia identidad narrativa, arquitectura, naves, árbol tecnológico, habilidades y arte hiperrealista. Las cuatro son propuestas, no contenido implementado. Mantener roles viables y equilibrados, sin raza universalmente superior; no copiar facciones, diseños o nombres de otros juegos. Reutilizar el catálogo humano existente cuando corresponda. Ninguna raza se publicará sin su arte integrado.
+
+### Arquitectura técnica obligatoria antes del PvP
+- GitHub Pages puede mantenerse como cliente estático. El servidor autoritativo valida cada acción; localStorage solo para preferencias o modo de demostración separado, nunca como fuente de recursos o propiedad en partidas competitivas.
+- API autenticada, base de datos transaccional persistente con universos, cuentas, razas, imperios, planetas, recursos, inventarios, investigaciones, misiones, eventos e informes. Restricciones únicas para propiedad planetaria y transacciones atómicas para evitar doble gasto/colonización.
+- Reloj del servidor, cálculo de producción por tiempo transcurrido, cola durable de eventos con trabajadores, reintentos idempotentes, recuperación tras reinicio. No simular todos los planetas por segundo ni enviar el universo entero a cada cliente.
+- Actualizaciones en tiempo real de eventos relevantes por jugador, imperio, alianza o sector mediante suscripciones limitadas; reconexión con sincronización de estado. Combates estratégicos resueltos en el servidor al llegar las flotas, no necesariamente combate táctico en directo.
+- Autorización de lectura y escritura, visibilidad limitada por espionaje, protección antiabuso, límites de peticiones, copias de seguridad y pruebas de restauración. Observabilidad, métricas de concurrencia, latencia, tasa de errores y retraso de eventos; pruebas de carga realistas y evaluación de costes.
+- Separar entornos de desarrollo, pruebas y producción. No importar automáticamente recursos de partidas locales a un universo competitivo; conservar la Alpha local como modo de pruebas y definir migración legítima antes de lanzamiento.
+
+### Nuevo orden de desarrollo
+1. Alpha 0.8: especificación de servidor, modelo de datos, reglas de razas y selección inicial; elección de infraestructura y presupuesto.
+2. Autenticación, creación de imperio y asignación planetaria segura en un universo compartido.
+3. Migración de economía, construcción, investigación, flotas, colonización e informes al servidor; sincronización en tiempo real.
+4. Civilizaciones autónomas, espionaje de rivales, comercio y combate autoritativo; conquista con reglas de protección.
+5. Alianzas, diplomacia, clasificación y expansión de universos.
+6. Seguridad, recuperación, pruebas de concurrencia escalonadas, balance entre razas y beta pública.
+
+Estado actual: Alpha 0.7 es un prototipo local de un jugador; no existe todavía servicio multijugador verificado ni selección de raza. Esta actualización del plan no altera el código del juego ni crea infraestructura. La prioridad es construir la base compartida antes de extender las mecánicas competitivas locales.
+
+## Fases históricas (orden original)
 1. Diseño integral: base conceptual definida.
 2. Universo: prototipo de cinco galaxias y 1000 sistemas por galaxia.
 3. Desarrollo planetario: producción y edificios básicos; pendiente economía independiente.
