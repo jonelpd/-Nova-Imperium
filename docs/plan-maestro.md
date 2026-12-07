@@ -76,3 +76,10 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - Los 24 hashes Git de los archivos coinciden con los calculados localmente. Prueba aislada del renderizado confirma las 24 rutas.
 - Se conserva el formato de guardado y las mecánicas. Pendiente comprobar despliegue Pages y visualización en móvil.
 - Pendiente arte de planetas, galaxias y recursos. Todo elemento nuevo deberá incluir arte integrado antes de cerrar su fase.
+
+## Alpha 0.6.3 — Universo hiperrealista
+- 20 recursos gráficos WebP adicionales (6 clases planetarias, 5 galaxias, 4 recursos, 4 fondos, 1 estrella recortada). Total: 44 imágenes activas, 1,33 MB adicionales.
+- Imágenes en planeta activo, miniaturas, órbitas animadas, mapas universal y galáctico, recursos y vista imperial. La cartografía sigue siendo procedural; una ilustración se comparte por clase planetaria, no por planeta individual. Fondos decorativos, no nuevas mecánicas.
+- HUD actualizado sin reemplazar las imágenes cada segundo. Modo de movimiento reducido y gráficos de reserva si falta el manifiesto.
+- Integridad de los 20 archivos contrastada con SHA local. Pruebas JavaScript aisladas de rutas y compatibilidad del manifiesto. Pendiente comprobar ejecución visual en móvil y despliegue Pages.
+- Se mantiene la regla: cada elemento nuevo incluye imagen hiperrealista integrada. Próxima fase funcional: misiones de flota, transporte y espionaje; combate y conquista después.
