@@ -147,3 +147,5 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 - API WSGI candidata, validación de identidad mediante proveedor Auth, listado de imperios propios y fundación transaccional; rol de base de datos restringido. No desplegada.
 - CI ampliada con ocho solicitudes simultáneas de dos cuentas, disputa del último planeta, reintentos y controles de acceso. Autenticación simulada únicamente en pruebas; resultado de CI pendiente de confirmar.
 - No se modifica la demo ni se introducen entidades visuales. Pendiente entorno dedicado, registro e inicio de sesión reales, pruebas con proveedor Auth y conexión del cliente; razas deshabilitadas fuera de pruebas hasta completar arte y balance.
+
+- CI 0.8.2: primera ejecución 47929553697 superó esquema y pruebas secuenciales, pero falló al instalar psycopg-binary 3.2.9 por incompatibilidad con Python del runner. Se fijó la versión 3.3.9 (commit 901dbba8c9991357f6f1fd2a5a3d31b735c2b523); ejecución de corrección 47929750804 pendiente de confirmar.
