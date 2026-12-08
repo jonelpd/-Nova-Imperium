@@ -59,6 +59,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/loot.sql
       - name: Install restricted colony conquest
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/conquest.sql
+      - name: Install autonomous NPC civilizations
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/npc.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -81,3 +83,5 @@ jobs:
         run: python3 backend/test_loot.py
       - name: Verify colony transfer, protection and pending operations
         run: python3 backend/test_conquest.py
+      - name: Verify NPC scheduling, shared economy and permissions
+        run: python3 backend/test_npc.py

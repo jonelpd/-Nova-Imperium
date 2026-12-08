@@ -13,3 +13,6 @@ Instalar loot.sql después de attacks.sql. No requiere nuevos roles. Los retorno
 
 ## Alpha 0.9.5
 Instalar conquest.sql tras loot.sql. El trabajador militar resuelve intentos de conquista aceptados aun cuando se cierren las banderas. No hay nuevos roles; función de captura interna no concedida a API ni al trabajador directamente.
+
+## Alpha 0.9.6
+Instalar npc.sql después de conquest.sql. Conceder SET ROLE nova_npc_worker solo al login del worker. NOVA_NPC_ENABLED=1 activa decisiones; sin flag, finaliza órdenes previas. Siembra manual del administrador. Ver docs/npc.md.

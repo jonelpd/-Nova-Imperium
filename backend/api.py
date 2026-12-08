@@ -362,7 +362,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.5"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.6"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

@@ -7,6 +7,7 @@ import signal
 import time
 import threading
 from battle_worker import process_due
+from npc_worker import process_npcs
 import psycopg
 from psycopg.rows import dict_row
 
@@ -43,6 +44,7 @@ class Worker:
     def once(self):
         # Always drain accepted attacks, even when new launches are disabled.
         process_due(self.factory)
+        process_npcs(self.factory,os.environ.get('NOVA_NPC_ENABLED')=='1')
         now=time.monotonic()
         self.retry={k:v for k,v in self.retry.items() if v>now}
         with self.factory() as conn:
