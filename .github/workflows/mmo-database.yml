@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'backend/**'
+      - 'online/**'
+      - 'online.html'
       - '.github/workflows/mmo-database.yml'
   workflow_dispatch:
 permissions:
@@ -29,6 +31,10 @@ jobs:
       DATABASE_URL: postgresql://nova_test:local_ci_only@localhost:5432/nova_test
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify online client without a live provider
+        run: |
+          node --check online/app.mjs
+          node --test backend/test_online.mjs
       - name: Validate schema and sequential invariants
         run: bash backend/run-schema-tests.sh
       - name: Install pinned PostgreSQL driver
