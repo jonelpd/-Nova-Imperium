@@ -30,3 +30,11 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
           node tests/visual-smoke.mjs
+      - name: Save real browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-visual-preview
+          path: visual-*.png
+          if-no-files-found: warn
+          retention-days: 7

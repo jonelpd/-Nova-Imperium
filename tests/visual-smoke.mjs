@@ -16,6 +16,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"page horizontal overflow");
   if(width<850){const rect=await page.locator(".planetHD img").boundingBox();assert.ok(rect.width>190&&rect.height>190);}
   await page.screenshot({path:"visual-"+width+".png",fullPage:true});
+  if(width>=850){const actual=await page.locator("#reference-cockpit").boundingBox();assert.ok(actual.width>1000&&actual.height>650);for(const n of ["Planeta","Construcción","Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio"]){assert.equal(await page.locator("#reference-cockpit").getByRole("button",{name:n,exact:true}).count(),1);}}
   await page.getByRole("button",{name:"Desarrollar planeta",exact:true}).click();
   assert.equal(await page.locator(".structure").count(),6);
   await page.getByRole("button",{name:"Mejorar",exact:true}).first().click();
@@ -23,7 +24,7 @@ try{
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("nova-imperium-v1")).worlds["0:0:2"].job));
   await page.reload({waitUntil:"networkidle"});
   assert.ok(await page.locator("#timer").count());
-  for(const name of ["Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio","Planeta"]){await page.locator("#nav").getByRole("button",{name,exact:true}).click();if(name!=="Planeta"||width<850)assert.ok(await page.locator("#view").innerText());}
+  for(const name of ["Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio","Planeta"]){await page.getByRole("button",{name,exact:true}).click();if(name!=="Planeta"||width<850)assert.ok(await page.locator("#view").innerText());}
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
   await page.close();
  }
