@@ -287,12 +287,68 @@ def market_command(conn,empire_id,body):
         raise
     return 200,{"market":result}
 
+ALLIANCE_KINDS={
+    "alliance_create":{"name","tag"}, "alliance_apply":{"allianceId"},
+    "alliance_withdraw":set(), "alliance_accept":{"empireId"},
+    "alliance_reject":{"empireId"}, "alliance_kick":{"empireId"},
+    "alliance_promote":{"empireId"}, "alliance_demote":{"empireId"},
+    "alliance_transfer":{"empireId"}, "alliance_leave":set(),
+    "alliance_disband":set()
+}
+def alliance_command(conn,empire_id,body):
+    kind=body["kind"]
+    if kind not in ("alliance_leave","alliance_withdraw","alliance_disband") and os.environ.get("NOVA_ALLIANCE_ENABLED")!="1":
+        raise ApiError(403,"Alianzas desactivadas")
+    try:
+        fields=ALLIANCE_KINDS[kind]
+        if set(body)!=fields|{"kind","requestId"} or not isinstance(body["requestId"],str): raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        data={k:body[k] for k in fields}
+        for key in ("allianceId","empireId"):
+            if key in data:
+                if not isinstance(data[key],str): raise ValueError()
+                data[key]=str(uuid.UUID(data[key]))
+        if kind=="alliance_create":
+            name,tag=data["name"],data["tag"]
+            if not isinstance(name,str) or not 3<=len(name)<=40 or name!=name.strip() or any(ord(x)<32 or 127<=ord(x)<=159 or 0xD800<=ord(x)<=0xDFFF for x in name) or not isinstance(tag,str) or not re.fullmatch(r"[A-Z0-9]{2,6}",tag):
+                raise ValueError()
+    except (ValueError,TypeError):
+        raise ApiError(400,"Orden de alianza inválida") from None
+    try:
+        result=conn.execute("SELECT nova.alliance_command(%s,%s,%s,%s) AS result",(empire_id,rid,kind,Jsonb(data))).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Alliance not found","Application not found","Member not found"):
+            raise ApiError(404,"Imperio, alianza, miembro o solicitud no encontrado") from None
+        if msg=="Alliance permission denied": raise ApiError(403,"Permisos de alianza insuficientes") from None
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Invalid alliance order":"Orden inválida","Already member":"Ya pertenece a una alianza","Alliance name in use":"Nombre o etiqueta en uso","Application pending":"Solicitud pendiente","Application limit":"Límite de solicitudes","Not a member":"No pertenece a una alianza","Alliance full":"Alianza completa","Invalid member role":"Rango inválido","Transfer leadership first":"Transfiere el liderazgo primero","Alliance not empty":"La alianza debe quedar vacía"}
+        if msg in messages: raise ApiError(409,messages[msg]) from None
+        raise
+    return 200,{"alliance":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
+    alliances=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/alliances",path)
+    if method=="GET" and alliances:
+        u=int(alliances.group(1))
+        if u>9223372036854775807: raise ApiError(404,"Universo no disponible")
+        result=conn.execute("SELECT nova.read_alliances(%s) AS result",(u,)).fetchone()["result"]
+        if result is None: raise ApiError(404,"Alianzas no disponibles")
+        return 200,result
+    own_alliance=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/alliance",path)
+    if method=="GET" and own_alliance:
+        try: eid=uuid.UUID(own_alliance.group(1))
+        except ValueError: raise ApiError(404,"Imperio no encontrado") from None
+        try:
+            result=conn.execute("SELECT nova.read_own_alliance(%s) AS result",(eid,)).fetchone()["result"]
+        except psycopg.errors.RaiseException as exc:
+            if exc.diag.message_primary=="Empire not found": raise ApiError(404,"Imperio no encontrado") from None
+            raise
+        return 200,result
     market=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/market",path)
     if method=="GET" and market:
         u=int(market.group(1))
@@ -335,6 +391,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if isinstance(kind,str) and kind in ALLIANCE_KINDS:
+            return alliance_command(conn,empire_id,body)
         if kind in ("market_create","market_accept","market_cancel"):
             return market_command(conn,empire_id,body)
         if kind=="unload_loot":
@@ -409,7 +467,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.8"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.9"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
