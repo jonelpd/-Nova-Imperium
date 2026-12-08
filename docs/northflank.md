@@ -1,0 +1,12 @@
+# Northflank — preparación de la Alpha privada
+
+Estado: PostgreSQL 16 creado por el propietario; captura confirma Free, Running, red privada y TLS. 512 MB, 0.2 vCPU, 6 GB, Londres. No se ha conectado ni inicializado desde ChatGPT. Oracle Madrid: intentos A1 y E2 Micro rechazados por capacidad. No contratar planes de pago.
+
+## Puertas de salida (en orden)
+1. Confirmar facturación Sandbox y recursos gratuitos antes de crear cada servicio. No usar escalado ni almacenamiento adicional de pago.
+2. Desde el ordenador del propietario, conectar la base mediante túnel oficial Northflank CLI (https://northflank.com/docs/v1/application/databases-and-persistence/access-a-database). Mantener TLS y red privada. No pegar URLs con contraseñas en chats, repositorio ni logs. Confirmar identidad del servidor/certificado según documentación del proveedor. Comprobar PostgreSQL 16, nombre real de base, privilegios del administrador y capacidad de CREATE ROLE y SET ROLE. No ejecutar install-db.sh hasta revisar estos resultados; exige nova_imperium y un clúster dedicado fresco. No cambiar el nombre ni borrar datos existentes a ciegas.
+3. Adaptar instalación para autenticación remota mediante roles nova_api y nova_worker separados, sin privilegios de administración. Usar contraseñas distintas generadas fuera del repositorio y TLS verificado. Revisar roles y migraciones, crear universo cerrado. Probar restauración y acceso limitado antes de desplegar.
+4. Dos servicios combinados desde main, contexto raíz /, Dockerfiles deploy/northflank-api.Dockerfile y deploy/northflank-worker.Dockerfile. Un contenedor por servicio, sin autoscaling. Construcciones todavía no verificadas en Northflank. API en 8080 inicialmente privado, GET /health solo comprueba proceso, no base. Worker sin puerto. No arrancar worker antes de inicialización. No enlazar secretos de administrador a servicios. Inyectar DATABASE_URL (API) y NOVA_WORKER_DATABASE_URL (worker) solo en ejecución, con roles restringidos; ninguna credencial en argumentos de build. Mantener todos los flags de PvP, conquista, mercado, alianzas, diplomacia y NPC apagados.
+5. Autenticación externa y origen HTTPS exacto todavía pendientes. No habilitar online/config.mjs ni abrir registro o universo sin auditoría y prueba real entre dos cuentas. Probar límites de memoria y CPU, copias de seguridad y monitorización antes de ampliar.
+
+Los Dockerfiles son preparación inicial, no un despliegue. Conservan los scripts de VM existentes. No se añaden entidades de juego ni arte.
