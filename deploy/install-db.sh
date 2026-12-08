@@ -6,7 +6,7 @@ PSQL=(psql -X -v ON_ERROR_STOP=1)
 if [[ "$("${PSQL[@]}" -Atc 'SELECT current_database()')" != nova_imperium ]]; then
  echo 'Refusing database other than nova_imperium' >&2; exit 1
 fi
-if [[ "$("${PSQL[@]}" -Atc "SELECT count(*) FROM pg_namespace WHERE nspname='nova'")" != 0 ]] || [[ "$("${PSQL[@]}" -Atc "SELECT count(*) FROM pg_roles WHERE rolname LIKE 'nova\\_%'")" != 0 ]]; then
+if [[ "$("${PSQL[@]}" -Atc "SELECT count(*) FROM pg_namespace WHERE nspname='nova'")" != 0 ]] || [[ "$("${PSQL[@]}" -Atc "SELECT count(*) FROM pg_roles WHERE rolname IN ('nova_onboarding','nova_event_scan','nova_battle_worker','nova_npc_worker','nova_api','nova_worker')")" != 0 ]]; then
  echo 'Existing Nova schema or roles: stop and review migrations; no destructive retry.' >&2; exit 1
 fi
 if [[ "$("${PSQL[@]}" -Atc "SELECT current_setting('server_version_num')::int >= 160000")" != t ]]; then
