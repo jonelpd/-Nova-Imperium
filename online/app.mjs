@@ -2,7 +2,7 @@ import {renderCommunity} from "./community-ui.mjs";
 import {allowedMissions,missionCountdown} from "./operations.mjs";
 import config from "./config.mjs";
 import {configReady,createClient} from "./client.mjs";
-import {buildingCost,catalogCost,canAfford,projectProgress,createPendingOrder} from "./management.mjs";
+import {buildingCost,catalogCost,canAfford,projectProgress,createPendingOrder,orderJournal} from "./management.mjs";
 const $=id=>document.getElementById(id);
 const show=(id,v)=>{$(id).hidden=!v;};
 const status=t=>{$("status").textContent=t;};
@@ -13,13 +13,14 @@ const units={arca:"Arca",sonda:"Sonda",carguero:"Carguero",caza:"Caza",fragata:"
 const techs={propulsion:"Propulsión",energia:"Energía",ingenieria:"Ingeniería",impulsos:"Impulsos",hiperespacio:"Hiperespacio",espionaje:"Espionaje",armamento:"Armamento",escudos:"Escudos",blindaje:"Blindaje",ia:"Inteligencia artificial",terraformacion:"Terraformación"};
 const planets={"Terrestre":"terrestre","Volcánico":"volcanico","Helado":"helado","Desértico":"desertico","Gaseoso":"gaseoso","Exótico":"exotico"};
 let client=null,busy=false,current=null,snapshot=null,catalog=null,pending=null,receivedAt=0;
+let journal=null,journalBlocked=false;
 let uncertain=false,features={pvp:false,conquest:false},sector=null;
 function image(slug,alt){const i=node("img");i.src="assets/hd/"+slug+".webp";i.alt=alt;i.loading="lazy";return i;}
 function fmt(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleString("es-ES",{maximumFractionDigits:2}):"—";}
 function tile(title,value,art,detail){const n=node("div",undefined,"tile");if(art)n.append(image(art,title));n.append(node("p",title),node("strong",value));if(detail)n.append(node("p",detail,"muted"));return n;}
 function meter(label,value,limit){const bar=node("meter");bar.min=0;bar.max=Math.max(1,Number(limit)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute("aria-label",label);return bar;}
 function tiles(parent,items){const grid=node("div",undefined,"tiles");grid.append(...items);parent.append(grid);}
-function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
+function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;journalBlocked=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
 function lock(v){busy=v;document.querySelectorAll("button").forEach(b=>b.disabled=v||b.dataset.blocked==="true"||(!client&&["signin","signup"].includes(b.id)));if(!v&&client){$("found-button").disabled=$("universe").options.length===0||!$("races").querySelector("input");}}
 async function perform(fn){if(busy||!client)return;lock(true);try{await fn();}catch(e){if(e.status===401||!client.active()&&$("access").hidden){client.clear();reset();status("Sesión finalizada. Inicia sesión de nuevo.");}else status(({400:"Datos no válidos.",401:"Credenciales incorrectas o sesión caducada.",403:"Acceso no autorizado. Comprueba la verificación del correo.",404:"Imperio o universo no disponible.",409:"Conflicto temporal o nombre ocupado. Actualiza e inténtalo de nuevo.",429:"Demasiadas solicitudes. Inténtalo más tarde.",503:"Servidor temporalmente no disponible."})[e.status]||"No se pudo completar la conexión. Comprueba el servicio.");}finally{lock(false);}}
 async function lobby(){
@@ -43,7 +44,10 @@ function jobView(job,label){const row=node("div",undefined,"job");row.append(nod
 function updateTimers(){if(!snapshot||$("command").hidden)return;for(const row of document.querySelectorAll(".job[data-job]")){const job=JSON.parse(row.dataset.job),p=projectProgress(job,snapshot.server_time,performance.now()-receivedAt);if(!p)continue;row.querySelector("progress").value=p.percent;row.querySelector("p").textContent=p.seconds?Math.floor(p.seconds/60)+" min "+p.seconds%60+" s restantes":"Tiempo cumplido · actualiza para confirmar con el servidor";}}
 async function submitOrder(body){
  if(pending){status("Ya existe una orden sin confirmar. Reinténtala antes de enviar otra.");return;}
- try{pending=createPendingOrder(current,body);}catch{status("Orden inválida: comprueba los datos y cantidades.");return;}uncertain=false;updatePending();await retryOrder();
+ if(journalBlocked||!journal){status("No se pueden guardar órdenes de forma segura en esta pestaña. No se ha enviado ninguna orden.");return;}
+ let order;try{order=createPendingOrder(current,body);}catch{status("Orden inválida: comprueba los datos y cantidades.");return;}
+ try{journal.save(order);}catch{journalBlocked=true;status("No se pudo registrar la orden de forma segura. No se ha enviado al servidor. Actualiza el panel antes de intentarlo de nuevo.");return;}
+ pending=order;uncertain=false;updatePending();await retryOrder();
 }
 async function retryOrder(){
  if(!pending)return;
@@ -52,10 +56,12 @@ async function retryOrder(){
  catch(e){
    // A definite first 4xx response means rejection; ambiguous transport/server
    // errors retain the exact UUID and payload. After ambiguity retain on conflict.
-   if(!uncertain&&[400,403,404,409].includes(e.status)){pending=null;updatePending();}
-   else uncertain=true;
+   if(!uncertain&&[400,403,404,409].includes(e.status)){
+    try{journal.clear(order.empireId,order.body.requestId);pending=null;updatePending();}catch{uncertain=true;}
+   }else uncertain=true;
    throw e;
  }
+ try{journal.clear(order.empireId,order.body.requestId);}catch{uncertain=true;status("Orden aceptada, pero no se pudo limpiar el registro local. Reintenta la misma orden para confirmar; no se enviará una orden nueva.");return;}
  pending=null;uncertain=false;updatePending();
  // Accepted order is never resubmitted merely because refresh fails.
  try{await openEmpire(order.empireId);status("Orden aceptada por el servidor. Recursos y cola actualizados.");}
@@ -103,6 +109,9 @@ function renderWorld(){
 async function openEmpire(id){
   $("community-content").replaceChildren(node("p","Selecciona una sección para consultar datos actuales."));
   const data=await client.state(id);if(current!==id){sector=null;$("sector-results").replaceChildren();$("mission-form").replaceChildren();}snapshot=data.empire;current=id;receivedAt=performance.now();
+  journalBlocked=false;
+  if(!pending){try{if(!journal)throw new Error("Journal unavailable");pending=journal.load(id);uncertain=!!pending;}catch{journalBlocked=true;}}
+  updatePending();
   $("empire-title").textContent=snapshot.name;$("empire-meta").textContent=(names[snapshot.race_id]||snapshot.race_id)+" · Universo "+snapshot.universe_id;
   $("snapshot").textContent="Instantánea del servidor: "+new Date(snapshot.server_time).toLocaleString("es-ES")+" · Actualización manual";
   const old=$("planet").value;$("planet").replaceChildren();
@@ -111,7 +120,7 @@ async function openEmpire(id){
   renderWorld();
   renderOperations();
   renderSector();
-  show("access",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();status("Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
+  show("access",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();status(journalBlocked?"Registro local de órdenes no disponible o inválido. Las nuevas órdenes están bloqueadas en esta pestaña.":pending?"Orden recuperada. Reintenta manualmente la misma orden para confirmar su resultado.":"Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
 }
 const missionLabels={colonize:"Colonizar",spy:"Reconocer / espiar",transport:"Transportar",attack:"Atacar",conquer:"Conquistar",unload:"Descargar carga",unload_loot:"Descargar botín"};
 const phaseLabels={outbound:"En viaje",returning:"Regresando",holding:"En órbita, pendiente de descarga"};
@@ -213,4 +222,4 @@ $("retry-order").addEventListener("click",()=>perform(retryOrder));
 setInterval(()=>{updateTimers();updateMissionTimers();},1000);
 // A verification redirect may contain a token fragment. Do not retain or use it.
 if(location.hash&&!["#world","#research-panel","#galactic-panel","#community-panel","#operations-panel"].includes(location.hash)){history.replaceState(null,"",location.pathname+location.search);}
-if(configReady(config)){client=createClient(config);lock(false);status("Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}
+if(configReady(config)){client=createClient(config);try{journal=orderJournal(sessionStorage,config.apiUrl,config.authUrl);}catch{/* Read access remains available. */}lock(false);status("Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}

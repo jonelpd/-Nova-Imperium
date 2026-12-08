@@ -18,9 +18,11 @@ try{
   await page.route("**/online/config.mjs",r=>r.fulfill({contentType:"text/javascript",body:'export default {enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};'}));
   const planet={planetId:"1",type:"Terrestre",homeworld:true,galaxy:1,system:1,orbit:3,resources:{metal:5000,cristal:2500,hidrogeno:1000},productionPerHour:{metal:120,cristal:80,hidrogeno:40},storageCapacity:100000,energy:{generated:100,demand:60},buildings:{metal:1,cristal:1,hidrogeno:1,solar:1},inventory:{}};
   const responses={"/v1/universes":{universes:[{id:1,name:"Alpha"}]},"/v1/races":{races:[{id:"aster"}]},"/v1/me/empires":{empires:[{empire_id:id,name:"Imperio de prueba",race_id:"aster",universe_id:1}]},"/v1/catalog":{units:[],technologies:[]},"/v1/features":{pvp:false,conquest:false},["/v1/empires/"+id+"/state"]:{empire:{name:"Imperio de prueba",race_id:"aster",universe_id:1,server_time:new Date().toISOString(),planets:[planet],research:{}}}};
+  const sent=[];
   await page.route(/https:\/\/(auth|api)\.example\.invalid\//,async r=>{
    const u=new URL(r.request().url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
+   if(u.pathname.endsWith("/commands")){sent.push(r.request().postDataJSON());if(sent.length===1)return r.abort("failed");return r.fulfill({json:{ok:true},headers});}
    const body=u.hostname==="auth.example.invalid"?{access_token:"test-only-token",expires_in:3600,user:{email_confirmed_at:"2026-01-01"}}:responses[u.pathname];
    assert.ok(body,"unexpected request "+u.pathname);
    await r.fulfill({json:body,headers});
@@ -40,6 +42,17 @@ try{
   assert.equal(new URL(page.url()).hash,"#research-panel");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-command-"+width+".png",fullPage:true});
+  await page.locator("#world").getByRole("button",{name:"Mejorar",exact:true}).first().click();
+  await page.locator("#pending-order").waitFor();
+  await page.waitForFunction(()=>!document.getElementById("retry-order").disabled);
+  assert.equal(sent.length,1);
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#email").fill("test@example.invalid");await page.locator("#password").fill("test-password-only");await page.locator("#signin").click();
+  await page.getByRole("button",{name:"Imperio de prueba · Terranos de Aster"}).click();
+  await page.locator("#pending-order").waitFor();assert.equal(sent.length,1,"no automatic replay");
+  await page.locator("#retry-order").click();await page.locator("#pending-order").waitFor({state:"hidden"});
+  assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);
+  assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith("nova-imperium-pending-v1:")).length),0);
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
   await page.close();
  }

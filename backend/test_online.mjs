@@ -121,3 +121,24 @@ test("community read and command endpoints",async()=>{
  await c.command(eid,order.body);
  assert.equal(calls.length,7);assert.equal(calls[3][0],good.apiUrl+"/v1/empires/"+eid+"/diplomacy");assert.deepEqual(JSON.parse(calls[6][1].body),order.body);
 });
+
+import {orderJournal} from "../online/management.mjs";
+test("order journal survives reload, isolates empire and endpoint, and refuses overwrite",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const a=orderJournal(storage,good.apiUrl,good.authUrl),other="00000000-0000-4000-8000-000000000102";
+ const order=createPendingOrder(eid,{kind:"build",planetId:"1",buildingId:"metal"},eid);
+ a.save(order);const b=orderJournal(storage,good.apiUrl,good.authUrl);
+ assert.deepEqual(b.load(eid),order);assert.ok(Object.isFrozen(b.load(eid).body));assert.equal(b.load(other),null);
+ assert.equal(orderJournal(storage,"https://other.invalid",good.authUrl).load(eid),null);
+ assert.throws(()=>b.save(createPendingOrder(eid,{kind:"build",planetId:"1",buildingId:"solar"},other)));
+ assert.throws(()=>b.clear(eid,other));assert.deepEqual(b.load(eid),order);
+ b.clear(eid,eid);assert.equal(a.load(eid),null);
+});
+test("journal rejects tampering and unavailable storage",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const j=orderJournal(storage,good.apiUrl,good.authUrl);
+ const order=createPendingOrder(eid,{kind:"build",planetId:"1",buildingId:"metal"},eid);j.save(order);
+ const k=[...data.keys()][0];data.set(k,JSON.stringify({...order,body:{...order.body,cost:0}}));assert.throws(()=>j.load(eid));
+ const blocked=orderJournal({...storage,setItem(){throw Error("quota");}},good.apiUrl,good.authUrl);
+ data.clear();assert.throws(()=>blocked.save(order));
+});
