@@ -233,7 +233,7 @@ def attack_command(conn,empire_id,body):
         msg=exc.diag.message_primary
         if msg in ("Empire not found","Planet not found"):
             raise ApiError(404,"Imperio o planeta no encontrado") from None
-        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Target unavailable":"Objetivo no disponible","Empire protected":"Protección inicial activa","Attack prerequisites":"Tecnología militar requerida","Fleet limit":"Límite de flotas militares","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente","Invalid fleet":"Flota inválida","Conquest requires frigate":"Se requiere una fragata","Homeworld protected":"Planeta natal no conquistable"}
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Target unavailable":"Objetivo no disponible","Empire protected":"Protección inicial activa","Attack prerequisites":"Tecnología militar requerida","Fleet limit":"Límite de flotas militares","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente","Invalid fleet":"Flota inválida","Conquest requires frigate":"Se requiere una fragata","Homeworld protected":"Planeta natal no conquistable","Diplomatic protection":"Protección diplomática activa"}
         if msg in messages: raise ApiError(409,messages[msg]) from None
         raise
     return 200,{"attack":result}
@@ -326,12 +326,49 @@ def alliance_command(conn,empire_id,body):
         raise
     return 200,{"alliance":result}
 
+DIPLOMACY_KINDS=("diplomacy_propose_pact","diplomacy_propose_peace","diplomacy_accept","diplomacy_reject","diplomacy_withdraw","diplomacy_war","diplomacy_end_pact")
+def diplomacy_command(conn,empire_id,body):
+    if os.environ.get("NOVA_DIPLOMACY_ENABLED")!="1":
+        raise ApiError(403,"Diplomacia desactivada")
+    try:
+        if set(body)!={"kind","requestId","allianceId"} or not isinstance(body["requestId"],str) or not isinstance(body["allianceId"],str): raise ValueError()
+        rid,other=uuid.UUID(body["requestId"]),uuid.UUID(body["allianceId"])
+    except (ValueError,TypeError):
+        raise ApiError(400,"Orden diplomática inválida") from None
+    try:
+        result=conn.execute("SELECT nova.diplomacy_command(%s,%s,%s,%s) AS result",(empire_id,rid,body["kind"],other)).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Alliance not found"): raise ApiError(404,"Imperio o alianza no encontrado") from None
+        if msg=="Alliance permission denied": raise ApiError(403,"Solo el líder puede gestionar tratados") from None
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Invalid diplomatic transition":"Transición diplomática no permitida","Invalid diplomatic order":"Orden inválida","Pact still active":"Pacto vigente","Diplomatic limit":"Límite de relaciones"}
+        if msg in messages: raise ApiError(409,messages[msg]) from None
+        raise
+    return 200,{"diplomacy":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
+    ar=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/alliance-ranking",path)
+    if method=="GET" and ar:
+        u=int(ar.group(1))
+        if u>9223372036854775807: raise ApiError(404,"Universo no disponible")
+        result=conn.execute("SELECT nova.read_alliance_ranking(%s) AS result",(u,)).fetchone()["result"]
+        if result is None: raise ApiError(404,"Universo no disponible")
+        return 200,result
+    dip=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/diplomacy",path)
+    if method=="GET" and dip:
+        try: eid=uuid.UUID(dip.group(1))
+        except ValueError: raise ApiError(404,"Imperio no encontrado") from None
+        try:
+            result=conn.execute("SELECT nova.read_diplomacy(%s) AS result",(eid,)).fetchone()["result"]
+        except psycopg.errors.RaiseException as exc:
+            if exc.diag.message_primary=="Empire not found": raise ApiError(404,"Imperio no encontrado") from None
+            raise
+        return 200,result
     alliances=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/alliances",path)
     if method=="GET" and alliances:
         u=int(alliances.group(1))
@@ -391,6 +428,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if kind in DIPLOMACY_KINDS:
+            return diplomacy_command(conn,empire_id,body)
         if isinstance(kind,str) and kind in ALLIANCE_KINDS:
             return alliance_command(conn,empire_id,body)
         if kind in ("market_create","market_accept","market_cancel"):
@@ -467,7 +506,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.9"}
+                status,payload=200,{"service":"nova-onboarding","version":"1.0.0"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

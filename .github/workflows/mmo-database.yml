@@ -67,6 +67,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/market.sql
       - name: Install alliance membership and restricted directory
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/alliances.sql
+      - name: Install diplomacy and collective rankings
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/diplomacy.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -97,3 +99,5 @@ jobs:
         run: python3 backend/test_market.py
       - name: Verify alliance membership, leadership and permissions
         run: python3 backend/test_alliances.py
+      - name: Verify diplomacy, battle protection and alliance scoring
+        run: python3 backend/test_diplomacy.py
