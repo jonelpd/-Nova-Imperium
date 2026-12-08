@@ -86,11 +86,11 @@ def empire_state(conn, account, empire_id):
     # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
       e.protection_until,%s::timestamptz AS server_time,
-      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' - 'defender_id' ORDER BY m.arrive_at,m.mission_id) FROM nova.attacks m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS attacks,
-      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
+      COALESCE((SELECT jsonb_agg((to_jsonb(m) - 'empire_id' - 'universe_id' - 'defender_id') || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text) ORDER BY m.arrive_at,m.mission_id) FROM nova.attacks m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS attacks,
+      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text) ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
       (SELECT count(*) FROM nova.explored_systems x WHERE x.empire_id=e.id) AS explored_count,
-      COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
-      COALESCE((SELECT jsonb_agg(to_jsonb(t) - 'empire_id' - 'universe_id' ORDER BY t.arrive_at,t.mission_id) FROM nova.transports t WHERE t.empire_id=e.id AND t.phase<>'done'),'[]'::jsonb) AS transports,
+      COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',c.origin_id::text,'target_id',c.target_id::text) ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
+      COALESCE((SELECT jsonb_agg(to_jsonb(t) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',t.origin_id::text,'target_id',t.target_id::text) ORDER BY t.arrive_at,t.mission_id) FROM nova.transports t WHERE t.empire_id=e.id AND t.phase<>'done'),'[]'::jsonb) AS transports,
       COALESCE((SELECT jsonb_agg(q ORDER BY q.id DESC) FROM (SELECT id,created_at,payload FROM nova.reports WHERE empire_id=e.id ORDER BY id DESC LIMIT 100) q),'[]'::jsonb) AS reports,
       COALESCE((SELECT jsonb_object_agg(r.tech_id,r.level) FROM nova.research r WHERE r.empire_id=e.id),'{}'::jsonb) AS research,
       (SELECT ev.payload FROM nova.events ev WHERE ev.empire_id=e.id AND ev.kind='research' AND ev.completed_at IS NULL) AS research_job,
@@ -350,6 +350,8 @@ def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
+    if method=="GET" and path=="/v1/features":
+        return 200,{"pvp":os.environ.get("NOVA_PVP_ENABLED")=="1","conquest":os.environ.get("NOVA_PVP_ENABLED")=="1" and os.environ.get("NOVA_CONQUEST_ENABLED")=="1"}
     if method=="GET" and path=="/v1/catalog":
         return 200,{"technologies":conn.execute("SELECT tech_id,lab,metal,crystal,hydrogen,seconds,prerequisites FROM nova.tech_catalog ORDER BY tech_id").fetchall(),"units":conn.execute("SELECT unit_id,category,yard,metal,crystal,hydrogen,seconds,prerequisites FROM nova.unit_catalog ORDER BY unit_id").fetchall()}
     if method=="GET" and path=="/v1/races":
@@ -508,7 +510,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"1.0.2"}
+                status,payload=200,{"service":"nova-onboarding","version":"1.0.3"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

@@ -35,6 +35,7 @@ jobs:
         run: |
           node --check online/app.mjs
           node --check online/management.mjs
+          node --check online/operations.mjs
           node --test backend/test_online.mjs
       - name: Validate schema and sequential invariants
         run: bash backend/run-schema-tests.sh
@@ -110,3 +111,5 @@ jobs:
         run: python3 backend/test_diplomacy.py
       - name: Verify authenticated management catalog
         run: python3 backend/test_catalog.py
+      - name: Verify military feature gates
+        run: python3 backend/test_features.py

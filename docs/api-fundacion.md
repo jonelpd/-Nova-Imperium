@@ -45,3 +45,6 @@ Cliente online.html, config pública online/config.mjs (enabled=false). Para ent
 
 ## Alpha 1.0.2
 GET /v1/catalog autenticado devuelve technologies y units (costes, requisitos, duración base). Cliente envía POST commands build/research/manufacture con UUID y campos exactos; nunca envía precio o duración. Progreso estimado con server_time y durationSeconds, confirmación por GET state. Los reintentos de respuesta incierta conservan UUID/payload en memoria; tras recarga comprobar colas antes de enviar otra orden. Sin polling continuo; aún no probado con servicio público.
+
+## Alpha 1.0.3
+GET /v1/features autenticado indica pvp/conquest según configuración del servidor. El cliente consulta sectores, crea órdenes de expedición con los campos existentes, conserva UUID y carga inmutable en sesión, muestra estado e informes privados. Los origin_id y target_id en instantáneas de misiones se serializan como texto para evitar pérdida de precisión bigint en JS. Actualización manual y al aceptar orden; no realtime ni cotización previa. Las banderas no sustituyen validaciones del servidor. No habilitar público antes de despliegue y auditoría.

@@ -1,3 +1,4 @@
+import {sectorPath} from "./operations.mjs";
 import {validateOrder} from "./management.mjs";
 // Alpha 1.0.1. No storage of credentials or tokens; login again after reload.
 export function configReady(c){
@@ -47,6 +48,8 @@ export function createClient(config,fetcher=globalThis.fetch){
     found:(universeId,raceId,name)=>{if(!Number.isSafeInteger(universeId)||universeId<1||!/^[a-z][a-z0-9_]{1,31}$/.test(raceId)||typeof name!=="string"||Array.from(name).length<3||Array.from(name).length>40)throw new Error("Invalid foundation");return call("/v1/empires",{universeId,raceId,name});},
     state:id=>call("/v1/empires/"+uuid(id)+"/state"),
     catalog:()=>call("/v1/catalog"),
+    features:()=>call("/v1/features"),
+    sector:(u,g,s)=>call(sectorPath(u,g,s)),
     command:(id,body)=>call("/v1/empires/"+uuid(id)+"/commands",validateOrder(body))
   });
 }

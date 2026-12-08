@@ -1,3 +1,4 @@
+import {allowedMissions,missionCountdown} from "./operations.mjs";
 import config from "./config.mjs";
 import {configReady,createClient} from "./client.mjs";
 import {buildingCost,catalogCost,canAfford,projectProgress,createPendingOrder} from "./management.mjs";
@@ -11,16 +12,17 @@ const units={arca:"Arca",sonda:"Sonda",carguero:"Carguero",caza:"Caza",fragata:"
 const techs={propulsion:"Propulsión",energia:"Energía",ingenieria:"Ingeniería",impulsos:"Impulsos",hiperespacio:"Hiperespacio",espionaje:"Espionaje",armamento:"Armamento",escudos:"Escudos",blindaje:"Blindaje",ia:"Inteligencia artificial",terraformacion:"Terraformación"};
 const planets={"Terrestre":"terrestre","Volcánico":"volcanico","Helado":"helado","Desértico":"desertico","Gaseoso":"gaseoso","Exótico":"exotico"};
 let client=null,busy=false,current=null,snapshot=null,catalog=null,pending=null,receivedAt=0;
-let uncertain=false;
+let uncertain=false,features={pvp:false,conquest:false},sector=null;
 function image(slug,alt){const i=node("img");i.src="assets/hd/"+slug+".webp";i.alt=alt;i.loading="lazy";return i;}
 function fmt(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleString("es-ES",{maximumFractionDigits:2}):"—";}
 function tile(title,value,art,detail){const n=node("div",undefined,"tile");if(art)n.append(image(art,title));n.append(node("p",title),node("strong",value));if(detail)n.append(node("p",detail,"muted"));return n;}
 function tiles(parent,items){const grid=node("div",undefined,"tiles");grid.append(...items);parent.append(grid);}
-function reset(){current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
+function reset(){sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
 function lock(v){busy=v;document.querySelectorAll("button").forEach(b=>b.disabled=v||b.dataset.blocked==="true"||(!client&&["signin","signup"].includes(b.id)));if(!v&&client){$("found-button").disabled=$("universe").options.length===0||!$("races").querySelector("input");}}
 async function perform(fn){if(busy||!client)return;lock(true);try{await fn();}catch(e){if(e.status===401||!client.active()&&$("access").hidden){client.clear();reset();status("Sesión finalizada. Inicia sesión de nuevo.");}else status(({400:"Datos no válidos.",401:"Credenciales incorrectas o sesión caducada.",403:"Acceso no autorizado. Comprueba la verificación del correo.",404:"Imperio o universo no disponible.",409:"Conflicto temporal o nombre ocupado. Actualiza e inténtalo de nuevo.",429:"Demasiadas solicitudes. Inténtalo más tarde.",503:"Servidor temporalmente no disponible."})[e.status]||"No se pudo completar la conexión. Comprueba el servicio.");}finally{lock(false);}}
 async function lobby(){
-  const [u,r,e,c]=await Promise.all([client.universes(),client.races(),client.empires(),client.catalog()]);catalog=c;
+  if(pending){status("Resuelve la orden pendiente antes de cambiar de imperio.");return;}
+  const [u,r,e,c,f]=await Promise.all([client.universes(),client.races(),client.empires(),client.catalog(),client.features()]);catalog=c;features=f;
   $("empires").replaceChildren();$("universe").replaceChildren();$("races").replaceChildren();
   for(const entry of e.empires){const b=node("button",entry.name+" · "+(names[entry.race_id]||entry.race_id),"empire-button");b.addEventListener("click",()=>perform(()=>openEmpire(entry.empire_id)));$("empires").append(b);}
   if(!e.empires.length)$("empires").append(node("p","Aún no tienes imperios."));
@@ -39,7 +41,7 @@ function jobView(job,label){const row=node("div",undefined,"job");row.append(nod
 function updateTimers(){if(!snapshot||$("command").hidden)return;for(const row of document.querySelectorAll(".job")){const job=JSON.parse(row.dataset.job),p=projectProgress(job,snapshot.server_time,performance.now()-receivedAt);if(!p)continue;row.querySelector("progress").value=p.percent;row.querySelector("p").textContent=p.seconds?Math.floor(p.seconds/60)+" min "+p.seconds%60+" s restantes":"Tiempo cumplido · actualiza para confirmar con el servidor";}}
 async function submitOrder(body){
  if(pending){status("Ya existe una orden sin confirmar. Reinténtala antes de enviar otra.");return;}
- pending=createPendingOrder(current,body);uncertain=false;updatePending();await retryOrder();
+ try{pending=createPendingOrder(current,body);}catch{status("Orden inválida: comprueba cantidades, carga y composición de la flota.");return;}uncertain=false;updatePending();await retryOrder();
 }
 async function retryOrder(){
  if(!pending)return;
@@ -55,7 +57,7 @@ async function retryOrder(){
  pending=null;uncertain=false;updatePending();
  // Accepted order is never resubmitted merely because refresh fails.
  try{await openEmpire(order.empireId);status("Orden aceptada por el servidor. Recursos y cola actualizados.");}
- catch(e){if(e.status===401)throw e;status("Orden aceptada. No se pudo actualizar el panel; pulsa Actualizar antes de otra orden.");snapshot=null; $("world").replaceChildren();$("research").replaceChildren();}
+ catch(e){if(e.status===401)throw e;status("Orden aceptada. No se pudo actualizar el panel; pulsa Actualizar antes de otra orden.");snapshot=null; $("world").replaceChildren();$("research").replaceChildren();$("mission-form").replaceChildren();$("sector-results").replaceChildren();$("operations").replaceChildren();sector=null;}
 }
 function renderResearch(){
  const p=selectedPlanet();$("research").replaceChildren();if(!p||!catalog)return;
@@ -96,26 +98,110 @@ function renderWorld(){
   $("world").append(panel);renderResearch();updateTimers();
 }
 async function openEmpire(id){
-  const data=await client.state(id);snapshot=data.empire;current=id;receivedAt=performance.now();
+  const data=await client.state(id);if(current!==id){sector=null;$("sector-results").replaceChildren();$("mission-form").replaceChildren();}snapshot=data.empire;current=id;receivedAt=performance.now();
   $("empire-title").textContent=snapshot.name;$("empire-meta").textContent=(names[snapshot.race_id]||snapshot.race_id)+" · Universo "+snapshot.universe_id;
   $("snapshot").textContent="Instantánea del servidor: "+new Date(snapshot.server_time).toLocaleString("es-ES")+" · Actualización manual";
   const old=$("planet").value;$("planet").replaceChildren();
   for(const p of snapshot.planets){const op=node("option",(p.homeworld?"Natal · ":"Colonia · ")+p.type+" ["+p.galaxy+":"+p.system+":"+p.orbit+"]");op.value=p.planetId;$("planet").append(op);}
   if(snapshot.planets.some(p=>p.planetId===old))$("planet").value=old;
   renderWorld();
-  $("operations").replaceChildren();
-  for(const [key,label] of [["attacks","Ataques"],["spy_missions","Espionaje"],["colonizations","Colonización"],["transports","Transportes"],["reports","Informes disponibles"]])$("operations").append(node("p",label+": "+(snapshot[key]?.length||0)));
-  show("access",false);show("lobby",false);show("command",true);show("logout",true);status("Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
+  renderOperations();
+  renderSector();
+  show("access",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();status("Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
 }
+const missionLabels={colonize:"Colonizar",spy:"Reconocer / espiar",transport:"Transportar",attack:"Atacar",conquer:"Conquistar",unload:"Descargar carga",unload_loot:"Descargar botín"};
+const phaseLabels={outbound:"En viaje",returning:"Regresando",holding:"En órbita, pendiente de descarga"};
+function numberField(form,label,min,max,value=0){
+ const l=node("label",label),i=node("input");i.type="number";i.min=String(min);i.max=String(max);i.step="1";i.value=String(value);i.required=true;l.append(i);form.append(l);return i;
+}
+async function loadSector(){
+ if(!snapshot)return;
+ const g=Number($("galaxy").value),s=Number($("system").value);
+ if(!Number.isInteger(g)||g<1||g>5||!Number.isInteger(s)||s<1||s>1000){status("Coordenadas inválidas.");return;}
+ const data=await client.sector(snapshot.universe_id,g,s);
+ sector={galaxy:g,system:s,planets:data.planets};renderSector();status("Sector consultado en el servidor.");
+}
+function renderSector(){
+ const root=$("sector-results");root.replaceChildren();$("mission-form").replaceChildren();
+ if(!sector||!snapshot)return;
+ root.append(node("h3","Galaxia "+sector.galaxy+" · Sistema "+sector.system));
+ const grid=node("div",undefined,"tiles");
+ for(const target of sector.planets){
+  const card=tile("Órbita "+target.orbit,target.type,Object.hasOwn(planets,target.type)?"planet-"+planets[target.type]:null,({own:"Propio",free:"Libre",occupied:"Ocupado"})[target.status]+" · "+(target.explored?"Explorado":"Sin reconocimiento"));
+  const origin=selectedPlanet(),t={...target,galaxy:sector.galaxy,system:sector.system};
+  for(const kind of allowedMissions(origin,t,snapshot.research,features)){
+   const b=node("button",missionLabels[kind]);b.type="button";b.disabled=busy;b.addEventListener("click",()=>prepareMission(kind,t));card.append(b);
+  }grid.append(card);
+ }
+ root.append(grid);
+}
+function prepareMission(kind,target){
+ if(busy||!snapshot||pending)return;
+ const origin=selectedPlanet();if(!allowedMissions(origin,target,snapshot.research,features).includes(kind))return;
+ const root=$("mission-form");root.replaceChildren();
+ const form=node("form",undefined,"panel");
+ form.append(node("h3",missionLabels[kind]),node("p","Origen ["+origin.galaxy+":"+origin.system+":"+origin.orbit+"] → destino ["+target.galaxy+":"+target.system+":"+target.orbit+"]"),node("p","El servidor valida combustible, protección, requisitos, capacidad y tiempos de viaje.","muted"));
+ const body={kind,planetId:origin.planetId,targetId:target.planetId};
+ let quantity=null,cargo={},fleet={};
+ if(kind==="spy"||kind==="transport")quantity=numberField(form,kind==="spy"?"Sondas":"Cargueros",1,Math.min(kind==="spy"?100:1000,Number(origin.inventory[kind==="spy"?"sonda":"carguero"])),1);
+ if(kind==="transport")for(const key of ["metal","cristal","hidrogeno"])cargo[key]=numberField(form,key,0,Math.min(1000000,Math.floor(Number(origin.resources[key]))));
+ if(kind==="attack"||kind==="conquer")for(const key of ["caza","fragata","carguero"])fleet[key]=numberField(form,units[key],0,Math.min(1000,Number(origin.inventory[key]||0)),kind==="conquer"&&key==="fragata"?1:0);
+ if(kind==="colonize")form.append(node("p","Consume un arca y 150 de hidrógeno si se acepta la expedición."));
+ if(kind==="attack"||kind==="conquer")form.append(node("p","Operación militar: pueden perderse las naves. La conquista requiere una fragata superviviente; los planetas natales no se conquistan."));
+ const submit=node("button","Confirmar "+missionLabels[kind]);submit.type="submit";
+ const cancel=node("button","Cancelar");cancel.type="button";cancel.addEventListener("click",()=>root.replaceChildren());
+ form.append(submit,cancel);form.addEventListener("submit",e=>{e.preventDefault();perform(async()=>{
+   if(!snapshot||selectedPlanet()?.planetId!==origin.planetId||!allowedMissions(origin,target,snapshot.research,features).includes(kind))return;
+   const data={...body};if(quantity)data.quantity=Number(quantity.value);
+   if(kind==="transport")data.cargo=Object.fromEntries(Object.entries(cargo).map(([k,i])=>[k,Number(i.value)]));
+   if(kind==="attack"||kind==="conquer")data.fleet=Object.fromEntries(Object.entries(fleet).map(([k,i])=>[k,Number(i.value)]).filter(([,n])=>n>0));
+   await submitOrder(data);
+ });});root.append(form);
+}
+function renderOperations(){
+ const root=$("operations");root.replaceChildren();
+ for(const [key,label] of [["attacks","Operaciones militares"],["spy_missions","Reconocimiento"],["colonizations","Colonización"],["transports","Transportes"]]){
+  root.append(node("h3",label));
+  const missions=snapshot[key]||[];
+  if(!missions.length)root.append(node("p","Sin expediciones activas.","muted"));
+  for(const m of missions){
+   const row=node("div",undefined,"job");
+   row.append(node("strong",(m.conquest?"Conquista · ":"")+(phaseLabels[m.phase]||m.phase)),node("p","Origen "+m.origin_id+" → objetivo "+m.target_id),node("p","Llegada: "+new Date(m.arrive_at).toLocaleString("es-ES")+" · Regreso: "+new Date(m.return_at).toLocaleString("es-ES")));
+   if(m.fleet)row.append(node("p",Object.entries(m.fleet).map(([k,n])=>(units[k]||k)+": "+fmt(n)).join(" · ")));
+   else if(m.ships)row.append(node("p","Naves: "+fmt(m.ships)));
+   if(m.phase==="holding"){
+    const values=key==="attacks"?[m.loot_metal,m.loot_crystal,m.loot_hydrogen]:[m.metal,m.crystal,m.hydrogen];
+    row.append(node("p","Pendiente: "+values.map((n,i)=>fmt(n)+" "+["metal","cristal","hidrogeno"][i]).join(" · ")));
+    row.append(actionButton("Intentar descarga",false,()=>submitOrder({kind:key==="attacks"?"unload_loot":"unload",missionId:m.mission_id})));
+   }else{const timer=node("p");timer.className="mission-time";timer.dataset.mission=JSON.stringify(m);row.append(timer);}
+   root.append(row);
+  }
+ }
+ root.append(node("h3","Informes privados"));
+ for(const r of snapshot.reports||[]){
+  const details=node("details"),summary=node("summary",(r.payload?.kind||"Informe")+" · "+new Date(r.created_at).toLocaleString("es-ES"));
+  details.append(summary,node("pre",JSON.stringify(r.payload,null,2)));root.append(details);
+ }
+ if(!snapshot.reports?.length)root.append(node("p","Sin informes."));
+ updateMissionTimers();
+}
+function updateMissionTimers(){
+ if(!snapshot||$("command").hidden)return;
+ for(const n of document.querySelectorAll(".mission-time")){
+  const t=missionCountdown(JSON.parse(n.dataset.mission),snapshot.server_time,performance.now()-receivedAt);
+  n.textContent=t===null?"":t===0?"Vencimiento alcanzado · actualiza desde el servidor":Math.floor(t/60)+" min "+t%60+" s restantes";
+ }
+}
+$("sector-search").addEventListener("submit",e=>{e.preventDefault();perform(loadSector);});
 $("login").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.login(email,password);await lobby();});});
 $("signup").addEventListener("click",()=>{if(!$("login").reportValidity())return;if($("password").value.length<12){status("La contraseña de registro debe tener al menos 12 caracteres.");return;}perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.signup(email,password);status("Si el registro está disponible, recibirás instrucciones de verificación. Confirma el correo y después inicia sesión.");});});
 $("logout").addEventListener("click",()=>perform(async()=>{await client.logout();reset();status("Sesión cerrada en este navegador.");}));
 $("found").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const race=$("races").querySelector("input:checked");if(!race)return;const data=await client.found(Number($("universe").value),race.value,$("name").value.trim());await openEmpire(data.empire.empire_id);});});
 $("refresh").addEventListener("click",()=>perform(()=>openEmpire(current)));
 $("back").addEventListener("click",()=>perform(lobby));
-$("planet").addEventListener("change",renderWorld);
+$("planet").addEventListener("change",()=>{renderWorld();renderSector();});
 $("retry-order").addEventListener("click",()=>perform(retryOrder));
-setInterval(updateTimers,1000);
+setInterval(()=>{updateTimers();updateMissionTimers();},1000);
 // A verification redirect may contain a token fragment. Do not retain or use it.
 if(location.hash){history.replaceState(null,"",location.pathname+location.search);}
 if(configReady(config)){client=createClient(config);lock(false);status("Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}

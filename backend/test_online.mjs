@@ -62,3 +62,37 @@ test("command retry preserves same id and body after network error",async()=>{
  assert.throws(()=>validateOrder({kind:"manufacture",planetId:"1",requestId:eid,unitId:"caza",quantity:true}));
  assert.throws(()=>validateOrder({...order.body,planetId:"9223372036854775808"}));
 });
+
+import {validateMission,sectorPath,allowedMissions,missionCountdown} from "../online/operations.mjs";
+test("strict mission payloads, immutable nested cargo and fleet",()=>{
+ const b={requestId:eid,planetId:"9007199254740993",targetId:"2"};
+ const tr=validateMission({...b,kind:"transport",quantity:1,cargo:{metal:500,cristal:500,hidrogeno:0}});
+ assert.equal(tr.planetId,"9007199254740993");assert.ok(Object.isFrozen(tr.cargo));
+ assert.throws(()=>validateMission({...tr,cargo:{metal:1001,cristal:0,hidrogeno:0}}));
+ assert.throws(()=>validateMission({...b,kind:"attack",fleet:{torreta:1}}));
+ assert.throws(()=>validateMission({...b,kind:"conquer",fleet:{caza:1}}));
+ assert.throws(()=>validateMission({...b,kind:"spy",quantity:101}));
+ assert.throws(()=>validateMission({...b,kind:"colonize",fuel:0}));
+ assert.equal(validateOrder({...b,kind:"attack",fleet:{fragata:1}}).fleet.fragata,1);
+ assert.equal(validateMission({kind:"unload_loot",requestId:eid,missionId:eid}).missionId,eid);
+});
+test("sector boundaries and server flag gating",()=>{
+ assert.equal(sectorPath("1",5,1000),"/v1/universes/1/sectors/5/1000");
+ assert.throws(()=>sectorPath("1",6,1));assert.throws(()=>sectorPath("../1",1,1));
+ const p={planetId:"1",galaxy:1,inventory:{arca:1,carguero:1,fragata:1,sonda:1},resources:{hidrogeno:200}};
+ const r={propulsion:1,espionaje:1,armamento:1},q={planetId:"2",galaxy:1,type:"Terrestre",status:"occupied"};
+ assert.deepEqual(allowedMissions(p,q,r,{pvp:false,conquest:false}),["spy"]);
+ assert.deepEqual(allowedMissions(p,q,r,{pvp:true,conquest:true}),["spy","attack","conquer"]);
+ assert.deepEqual(allowedMissions(p,{...q,status:"free"},r,{}),["colonize","spy"]);
+ assert.deepEqual(allowedMissions(p,{...q,status:"own"},r,{}),["spy","transport"]);
+ assert.equal(missionCountdown({phase:"outbound",arrive_at:"2026-01-01T00:00:10Z"},"2026-01-01T00:00:00Z",5000),5);
+ assert.equal(missionCountdown({phase:"holding"},"2026-01-01T00:00:00Z",0),null);
+});
+test("sector and fleet command use authoritative URL and unchanged UUID",async()=>{
+ const calls=[];const c=createClient(good,async(url,opt)=>{if(url.includes("/token?"))return response({access_token:"test",expires_in:60,user:{email_confirmed_at:"yes"}});calls.push([url,opt]);return response({});});
+ await c.login("a","b");await c.features();await c.sector("1",2,3);
+ const order=createPendingOrder(eid,{kind:"spy",planetId:"1",targetId:"2",quantity:5},eid);
+ await c.command(eid,order.body);
+ assert.equal(calls[1][0],good.apiUrl+"/v1/universes/1/sectors/2/3");
+ assert.deepEqual(JSON.parse(calls[2][1].body),order.body);
+});
