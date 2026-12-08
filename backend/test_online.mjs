@@ -96,3 +96,28 @@ test("sector and fleet command use authoritative URL and unchanged UUID",async()
  assert.equal(calls[1][0],good.apiUrl+"/v1/universes/1/sectors/2/3");
  assert.deepEqual(JSON.parse(calls[2][1].body),order.body);
 });
+
+import {validateSocial,socialPath,diplomaticActions,memberActions} from "../online/community.mjs";
+test("strict social commands and permission presentation",()=>{
+ const b={kind:"market_create",requestId:eid,giveResource:"metal",giveAmount:500,wantResource:"cristal",wantAmount:250};
+ assert.deepEqual(validateOrder(b),b);assert.ok(Object.isFrozen(validateSocial(b)));
+ assert.throws(()=>validateSocial({...b,giveAmount:true}));
+ assert.throws(()=>validateSocial({...b,wantResource:"metal"}));
+ assert.throws(()=>validateSocial({...b,price:0}));
+ assert.throws(()=>validateSocial({kind:"alliance_create",requestId:eid,name:"Nova",tag:"bad"}));
+ assert.deepEqual(diplomaticActions("member",true,null,"2026-01-02"),[]);
+ assert.deepEqual(diplomaticActions("leader",true,{proposal:"pact",proposedByOwn:false},"2026-01-02"),["diplomacy_accept","diplomacy_reject"]);
+ assert.deepEqual(diplomaticActions("leader",true,{state:"pact",changedAt:"2026-01-01T00:00:00Z"},"2026-01-01T23:59:59Z"),[]);
+ assert.deepEqual(diplomaticActions("leader",true,{state:"pact",changedAt:"2026-01-01T00:00:00Z"},"2026-01-02T00:00:00Z"),["diplomacy_end_pact"]);
+ assert.deepEqual(memberActions("officer","member",false,true),[]);
+ assert.deepEqual(memberActions("leader","member",true,true),[]);
+ assert.equal(socialPath("universes","1","alliance-ranking"),"/v1/universes/1/alliance-ranking");
+ assert.throws(()=>socialPath("universes","../1","market"));
+});
+test("community read and command endpoints",async()=>{
+ const calls=[];const c=createClient(good,async(url,opt)=>{if(url.includes("/token?"))return response({access_token:"test",expires_in:60,user:{email_confirmed_at:"yes"}});calls.push([url,opt]);return response({});});
+ await c.login("a","b");await c.market(1);await c.alliances(1);await c.ownAlliance(eid);await c.diplomacy(eid);await c.ranking(1);await c.allianceRanking(1);
+ const order=createPendingOrder(eid,{kind:"alliance_apply",allianceId:eid},eid);
+ await c.command(eid,order.body);
+ assert.equal(calls.length,7);assert.equal(calls[3][0],good.apiUrl+"/v1/empires/"+eid+"/diplomacy");assert.deepEqual(JSON.parse(calls[6][1].body),order.body);
+});

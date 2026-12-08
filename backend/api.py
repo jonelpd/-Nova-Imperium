@@ -351,7 +351,7 @@ def route(env, account, conn):
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
     if method=="GET" and path=="/v1/features":
-        return 200,{"pvp":os.environ.get("NOVA_PVP_ENABLED")=="1","conquest":os.environ.get("NOVA_PVP_ENABLED")=="1" and os.environ.get("NOVA_CONQUEST_ENABLED")=="1"}
+        return 200,{"pvp":os.environ.get("NOVA_PVP_ENABLED")=="1","conquest":os.environ.get("NOVA_PVP_ENABLED")=="1" and os.environ.get("NOVA_CONQUEST_ENABLED")=="1","market":os.environ.get("NOVA_MARKET_ENABLED")=="1","alliance":os.environ.get("NOVA_ALLIANCE_ENABLED")=="1","diplomacy":os.environ.get("NOVA_DIPLOMACY_ENABLED")=="1"}
     if method=="GET" and path=="/v1/catalog":
         return 200,{"technologies":conn.execute("SELECT tech_id,lab,metal,crystal,hydrogen,seconds,prerequisites FROM nova.tech_catalog ORDER BY tech_id").fetchall(),"units":conn.execute("SELECT unit_id,category,yard,metal,crystal,hydrogen,seconds,prerequisites FROM nova.unit_catalog ORDER BY unit_id").fetchall()}
     if method=="GET" and path=="/v1/races":
@@ -510,7 +510,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"1.0.3"}
+                status,payload=200,{"service":"nova-onboarding","version":"1.0.4"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

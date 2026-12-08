@@ -1,3 +1,4 @@
+import {renderCommunity} from "./community-ui.mjs";
 import {allowedMissions,missionCountdown} from "./operations.mjs";
 import config from "./config.mjs";
 import {configReady,createClient} from "./client.mjs";
@@ -17,7 +18,7 @@ function image(slug,alt){const i=node("img");i.src="assets/hd/"+slug+".webp";i.a
 function fmt(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleString("es-ES",{maximumFractionDigits:2}):"—";}
 function tile(title,value,art,detail){const n=node("div",undefined,"tile");if(art)n.append(image(art,title));n.append(node("p",title),node("strong",value));if(detail)n.append(node("p",detail,"muted"));return n;}
 function tiles(parent,items){const grid=node("div",undefined,"tiles");grid.append(...items);parent.append(grid);}
-function reset(){sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
+function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
 function lock(v){busy=v;document.querySelectorAll("button").forEach(b=>b.disabled=v||b.dataset.blocked==="true"||(!client&&["signin","signup"].includes(b.id)));if(!v&&client){$("found-button").disabled=$("universe").options.length===0||!$("races").querySelector("input");}}
 async function perform(fn){if(busy||!client)return;lock(true);try{await fn();}catch(e){if(e.status===401||!client.active()&&$("access").hidden){client.clear();reset();status("Sesión finalizada. Inicia sesión de nuevo.");}else status(({400:"Datos no válidos.",401:"Credenciales incorrectas o sesión caducada.",403:"Acceso no autorizado. Comprueba la verificación del correo.",404:"Imperio o universo no disponible.",409:"Conflicto temporal o nombre ocupado. Actualiza e inténtalo de nuevo.",429:"Demasiadas solicitudes. Inténtalo más tarde.",503:"Servidor temporalmente no disponible."})[e.status]||"No se pudo completar la conexión. Comprueba el servicio.");}finally{lock(false);}}
 async function lobby(){
@@ -38,10 +39,10 @@ function updatePending(){show("pending-order",!!pending);if(pending)$("pending-t
 function projectBusy(p){return !!p.construction||snapshot.research_job?.planetId===p.planetId;}
 function prerequisites(item,kind,p){if(!item)return false;return (p.buildings[kind==="research"?"laboratorio":"astillero"]||0)>=(kind==="research"?item.lab:item.yard)&&item.prerequisites.every(t=>snapshot.research[t]===1);}
 function jobView(job,label){const row=node("div",undefined,"job");row.append(node("strong",label));const bar=node("progress");bar.max=100;bar.value=0;const time=node("p");row.append(bar,time);row.dataset.job=JSON.stringify(job);return row;}
-function updateTimers(){if(!snapshot||$("command").hidden)return;for(const row of document.querySelectorAll(".job")){const job=JSON.parse(row.dataset.job),p=projectProgress(job,snapshot.server_time,performance.now()-receivedAt);if(!p)continue;row.querySelector("progress").value=p.percent;row.querySelector("p").textContent=p.seconds?Math.floor(p.seconds/60)+" min "+p.seconds%60+" s restantes":"Tiempo cumplido · actualiza para confirmar con el servidor";}}
+function updateTimers(){if(!snapshot||$("command").hidden)return;for(const row of document.querySelectorAll(".job[data-job]")){const job=JSON.parse(row.dataset.job),p=projectProgress(job,snapshot.server_time,performance.now()-receivedAt);if(!p)continue;row.querySelector("progress").value=p.percent;row.querySelector("p").textContent=p.seconds?Math.floor(p.seconds/60)+" min "+p.seconds%60+" s restantes":"Tiempo cumplido · actualiza para confirmar con el servidor";}}
 async function submitOrder(body){
  if(pending){status("Ya existe una orden sin confirmar. Reinténtala antes de enviar otra.");return;}
- try{pending=createPendingOrder(current,body);}catch{status("Orden inválida: comprueba cantidades, carga y composición de la flota.");return;}uncertain=false;updatePending();await retryOrder();
+ try{pending=createPendingOrder(current,body);}catch{status("Orden inválida: comprueba los datos y cantidades.");return;}uncertain=false;updatePending();await retryOrder();
 }
 async function retryOrder(){
  if(!pending)return;
@@ -57,7 +58,7 @@ async function retryOrder(){
  pending=null;uncertain=false;updatePending();
  // Accepted order is never resubmitted merely because refresh fails.
  try{await openEmpire(order.empireId);status("Orden aceptada por el servidor. Recursos y cola actualizados.");}
- catch(e){if(e.status===401)throw e;status("Orden aceptada. No se pudo actualizar el panel; pulsa Actualizar antes de otra orden.");snapshot=null; $("world").replaceChildren();$("research").replaceChildren();$("mission-form").replaceChildren();$("sector-results").replaceChildren();$("operations").replaceChildren();sector=null;}
+ catch(e){if(e.status===401)throw e;status("Orden aceptada. No se pudo actualizar el panel; pulsa Actualizar antes de otra orden.");snapshot=null; $("community-content").replaceChildren(); $("world").replaceChildren();$("research").replaceChildren();$("mission-form").replaceChildren();$("sector-results").replaceChildren();$("operations").replaceChildren();sector=null;}
 }
 function renderResearch(){
  const p=selectedPlanet();$("research").replaceChildren();if(!p||!catalog)return;
@@ -98,6 +99,7 @@ function renderWorld(){
   $("world").append(panel);renderResearch();updateTimers();
 }
 async function openEmpire(id){
+  $("community-content").replaceChildren(node("p","Selecciona una sección para consultar datos actuales."));
   const data=await client.state(id);if(current!==id){sector=null;$("sector-results").replaceChildren();$("mission-form").replaceChildren();}snapshot=data.empire;current=id;receivedAt=performance.now();
   $("empire-title").textContent=snapshot.name;$("empire-meta").textContent=(names[snapshot.race_id]||snapshot.race_id)+" · Universo "+snapshot.universe_id;
   $("snapshot").textContent="Instantánea del servidor: "+new Date(snapshot.server_time).toLocaleString("es-ES")+" · Actualización manual";
@@ -192,6 +194,11 @@ function updateMissionTimers(){
   n.textContent=t===null?"":t===0?"Vencimiento alcanzado · actualiza desde el servidor":Math.floor(t/60)+" min "+t%60+" s restantes";
  }
 }
+for(const b of document.querySelectorAll("[data-community]"))b.addEventListener("click",()=>perform(async()=>{
+ if(!snapshot)return;
+ try{await renderCommunity(b.dataset.community,{root:$("community-content"),client,empire:snapshot,features,node,fmt,actionButton,submitOrder,perform,names,image});status("Información de comunidad recibida del servidor.");}
+ catch(e){$("community-content").replaceChildren(node("p","No se pudo consultar la sección."));throw e;}
+}));
 $("sector-search").addEventListener("submit",e=>{e.preventDefault();perform(loadSector);});
 $("login").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.login(email,password);await lobby();});});
 $("signup").addEventListener("click",()=>{if(!$("login").reportValidity())return;if($("password").value.length<12){status("La contraseña de registro debe tener al menos 12 caracteres.");return;}perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.signup(email,password);status("Si el registro está disponible, recibirás instrucciones de verificación. Confirma el correo y después inicia sesión.");});});

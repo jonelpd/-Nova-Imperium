@@ -1,3 +1,4 @@
+import {socialFields,validateSocial} from "./community.mjs";
 import {missionKinds,validateMission} from "./operations.mjs";
 // Display-only estimates and immutable request payloads. Server remains authoritative.
 export const BUILDINGS=Object.freeze({metal:300,cristal:250,hidrogeno:200,solar:250,laboratorio:500,astillero:700});
@@ -18,6 +19,7 @@ export function projectProgress(job,serverTime,elapsedMs){
 }
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validateOrder(body){
+ if(Object.hasOwn(socialFields,body?.kind))return validateSocial(body);
  if(missionKinds.includes(body?.kind))return validateMission(body);
  if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.requestId!=="string"||!uuidPattern.test(body.requestId)||typeof body.planetId!=="string"||!/^[1-9][0-9]{0,18}$/.test(body.planetId)||BigInt(body.planetId)>9223372036854775807n)throw new Error("Invalid order");
  const fields={build:"buildingId",research:"techId",manufacture:"unitId"};

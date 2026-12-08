@@ -1,3 +1,4 @@
+import {socialPath} from "./community.mjs";
 import {sectorPath} from "./operations.mjs";
 import {validateOrder} from "./management.mjs";
 // Alpha 1.0.1. No storage of credentials or tokens; login again after reload.
@@ -49,6 +50,12 @@ export function createClient(config,fetcher=globalThis.fetch){
     state:id=>call("/v1/empires/"+uuid(id)+"/state"),
     catalog:()=>call("/v1/catalog"),
     features:()=>call("/v1/features"),
+    market:u=>call(socialPath("universes",u,"market")),
+    alliances:u=>call(socialPath("universes",u,"alliances")),
+    ranking:u=>call(socialPath("universes",u,"ranking")),
+    allianceRanking:u=>call(socialPath("universes",u,"alliance-ranking")),
+    ownAlliance:e=>call(socialPath("empires",e,"alliance")),
+    diplomacy:e=>call(socialPath("empires",e,"diplomacy")),
     sector:(u,g,s)=>call(sectorPath(u,g,s)),
     command:(id,body)=>call("/v1/empires/"+uuid(id)+"/commands",validateOrder(body))
   });

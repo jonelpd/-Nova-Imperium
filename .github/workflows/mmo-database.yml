@@ -36,6 +36,8 @@ jobs:
           node --check online/app.mjs
           node --check online/management.mjs
           node --check online/operations.mjs
+          node --check online/community.mjs
+          node --check online/community-ui.mjs
           node --test backend/test_online.mjs
       - name: Validate schema and sequential invariants
         run: bash backend/run-schema-tests.sh
