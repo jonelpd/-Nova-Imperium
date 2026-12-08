@@ -34,6 +34,7 @@ jobs:
       - name: Verify online client without a live provider
         run: |
           node --check online/app.mjs
+          node --check online/management.mjs
           node --test backend/test_online.mjs
       - name: Validate schema and sequential invariants
         run: bash backend/run-schema-tests.sh
@@ -107,3 +108,5 @@ jobs:
         run: python3 backend/test_alliances.py
       - name: Verify diplomacy, battle protection and alliance scoring
         run: python3 backend/test_diplomacy.py
+      - name: Verify authenticated management catalog
+        run: python3 backend/test_catalog.py

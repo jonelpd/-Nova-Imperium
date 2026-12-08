@@ -36,3 +36,29 @@ test("401 invalidates session, 409 does not",async()=>{
  await c.login("a","b");await assert.rejects(c.empires(),e=>e.status===409);assert.equal(c.active(),true);
  status=401;await assert.rejects(c.empires(),e=>e.status===401);assert.equal(c.active(),false);
 });
+
+import {buildingCost,catalogCost,canAfford,projectProgress,createPendingOrder,validateOrder} from "../online/management.mjs";
+test("building costs exact integer rounding; catalog and progress",()=>{
+ assert.deepEqual(buildingCost("metal",1),{metal:465,cristal:186,hidrogeno:0});
+ assert.deepEqual(buildingCost("solar",1),{metal:388,cristal:156,hidrogeno:0});
+ assert.equal(buildingCost("metal",20),null);
+ assert.deepEqual(catalogCost({metal:350,crystal:180,hydrogen:60},2),{metal:700,cristal:360,hidrogeno:120});
+ assert.equal(canAfford({metal:"699",cristal:"500",hidrogeno:"500"},{metal:700,cristal:360,hidrogeno:120}),false);
+ const job={dueAt:"2026-01-01T00:00:10Z",durationSeconds:10};
+ assert.deepEqual(projectProgress(job,"2026-01-01T00:00:00Z",5000),{seconds:5,percent:50});
+ assert.deepEqual(projectProgress(job,"2026-01-01T00:00:00Z",15000),{seconds:0,percent:100});
+});
+test("command retry preserves same id and body after network error",async()=>{
+ const calls=[];let fail=true;const c=createClient(good,async(url,opt)=>{
+  if(url.includes("/token?"))return response({access_token:"test",expires_in:60,user:{email_confirmed_at:"yes"}});
+  if(url.endsWith("/catalog"))return response({technologies:[],units:[]});
+  calls.push([url,opt.body]);if(fail){fail=false;throw new Error("network");}return response({construction:{ok:true}});
+ });
+ await c.login("a","b");await c.catalog();
+ const order=createPendingOrder(eid,{kind:"build",planetId:"1",buildingId:"metal"},eid);
+ await assert.rejects(c.command(order.empireId,order.body));
+ await c.command(order.empireId,order.body);assert.deepEqual(calls[0],calls[1]);
+ assert.throws(()=>validateOrder({...order.body,cost:0}));
+ assert.throws(()=>validateOrder({kind:"manufacture",planetId:"1",requestId:eid,unitId:"caza",quantity:true}));
+ assert.throws(()=>validateOrder({...order.body,planetId:"9223372036854775808"}));
+});

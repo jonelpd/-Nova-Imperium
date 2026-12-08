@@ -350,6 +350,8 @@ def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
+    if method=="GET" and path=="/v1/catalog":
+        return 200,{"technologies":conn.execute("SELECT tech_id,lab,metal,crystal,hydrogen,seconds,prerequisites FROM nova.tech_catalog ORDER BY tech_id").fetchall(),"units":conn.execute("SELECT unit_id,category,yard,metal,crystal,hydrogen,seconds,prerequisites FROM nova.unit_catalog ORDER BY unit_id").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
     ar=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/alliance-ranking",path)
@@ -506,7 +508,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"1.0.0"}
+                status,payload=200,{"service":"nova-onboarding","version":"1.0.2"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):

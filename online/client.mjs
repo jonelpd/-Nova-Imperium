@@ -1,3 +1,4 @@
+import {validateOrder} from "./management.mjs";
 // Alpha 1.0.1. No storage of credentials or tokens; login again after reload.
 export function configReady(c){
   if(c?.enabled!==true || typeof c.publishableKey!=="string" || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(c.publishableKey))return false;
@@ -44,6 +45,8 @@ export function createClient(config,fetcher=globalThis.fetch){
   return Object.freeze({login,signup,logout,active,clear,
     universes:()=>call("/v1/universes"),races:()=>call("/v1/races"),empires:()=>call("/v1/me/empires"),
     found:(universeId,raceId,name)=>{if(!Number.isSafeInteger(universeId)||universeId<1||!/^[a-z][a-z0-9_]{1,31}$/.test(raceId)||typeof name!=="string"||Array.from(name).length<3||Array.from(name).length>40)throw new Error("Invalid foundation");return call("/v1/empires",{universeId,raceId,name});},
-    state:id=>call("/v1/empires/"+uuid(id)+"/state")
+    state:id=>call("/v1/empires/"+uuid(id)+"/state"),
+    catalog:()=>call("/v1/catalog"),
+    command:(id,body)=>call("/v1/empires/"+uuid(id)+"/commands",validateOrder(body))
   });
 }

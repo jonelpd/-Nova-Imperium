@@ -42,3 +42,6 @@ Instalar diplomacy.sql tras alliances.sql. GET /v1/empires/:id/diplomacy devuelv
 
 ## Alpha 1.0.1
 Cliente online.html, config pública online/config.mjs (enabled=false). Para entorno privado configurar authUrl, apiUrl HTTPS de origen exacto y publishableKey sb_publishable_ exclusivamente; configurar correo verificado y URL de redirección en proveedor Auth, CORS NOVA_ALLOWED_ORIGIN y credenciales privadas de backend. No añadir secretos al repositorio. Cliente usa API Auth de contraseña/registro y salida local, no almacena sesiones entre recargas. El backend sigue siendo autoritativo. Panel inicial de solo lectura y fundación, actualización manual. Tests con red simulada; probar proveedor real y navegador antes de habilitar. Configuración cerrada hasta autorización y despliegue.
+
+## Alpha 1.0.2
+GET /v1/catalog autenticado devuelve technologies y units (costes, requisitos, duración base). Cliente envía POST commands build/research/manufacture con UUID y campos exactos; nunca envía precio o duración. Progreso estimado con server_time y durationSeconds, confirmación por GET state. Los reintentos de respuesta incierta conservan UUID/payload en memoria; tras recarga comprobar colas antes de enviar otra orden. Sin polling continuo; aún no probado con servicio público.
