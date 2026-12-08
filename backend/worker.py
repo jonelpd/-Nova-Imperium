@@ -45,6 +45,10 @@ class Worker:
         # Always drain accepted attacks, even when new launches are disabled.
         process_due(self.factory)
         process_npcs(self.factory,os.environ.get('NOVA_NPC_ENABLED')=='1')
+        # Cached scores, at most one universe per pass.
+        with self.factory() as conn:
+            conn.execute("SET LOCAL ROLE nova_npc_worker")
+            conn.execute("SELECT nova.refresh_due_ranking()")
         now=time.monotonic()
         self.retry={k:v for k,v in self.retry.items() if v>now}
         with self.factory() as conn:

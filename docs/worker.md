@@ -16,3 +16,6 @@ Instalar conquest.sql tras loot.sql. El trabajador militar resuelve intentos de 
 
 ## Alpha 0.9.6
 Instalar npc.sql después de conquest.sql. Conceder SET ROLE nova_npc_worker solo al login del worker. NOVA_NPC_ENABLED=1 activa decisiones; sin flag, finaliza órdenes previas. Siembra manual del administrador. Ver docs/npc.md.
+
+## Alpha 0.9.7
+Instalar expansion-ranking.sql después de npc.sql. Mismo rol nova_npc_worker; recalcula un ranking de universo vencido por ciclo. La planificación NPC deshabilitada sigue permitiendo finalizar colonizaciones pendientes.

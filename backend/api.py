@@ -262,6 +262,13 @@ def route(env, account, conn):
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
+    ranking=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/ranking",path)
+    if method=="GET" and ranking:
+        u=int(ranking.group(1))
+        if u>9223372036854775807: raise ApiError(404,"Universo no disponible")
+        result=conn.execute("SELECT nova.read_ranking(%s) AS result",(u,)).fetchone()["result"]
+        if result is None: raise ApiError(404,"Universo no disponible")
+        return 200,result
     sector=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/sectors/([1-5])/([1-9][0-9]{0,3})",path)
     if method=="GET" and sector:
         u,g,s=map(int,sector.groups())
@@ -362,7 +369,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.6"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.7"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
