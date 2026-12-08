@@ -17,13 +17,29 @@ try{
   if(width<850){const rect=await page.locator(".planetHD img").boundingBox();assert.ok(rect.width>190&&rect.height>190);}
   await page.screenshot({path:"visual-"+width+".png",fullPage:true});
   if(width>=850){const actual=await page.locator("#reference-cockpit").boundingBox();assert.ok(actual.width>1000&&actual.height>650);for(const n of ["Planeta","Construcción","Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio"]){assert.equal(await page.locator("#reference-cockpit").getByRole("button",{name:n,exact:true}).count(),1);}}
-  await page.getByRole("button",{name:"Desarrollar planeta",exact:true}).click();
+  // Check real clickable hotspots, not just their presence in the DOM.
+  if(width>=850){
+   for(const name of ["Construcción","Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio"]){
+    await page.locator("#reference-cockpit").getByRole("button",{name,exact:true}).click();
+    await page.locator("#reference-cockpit").waitFor({state:"hidden"});
+    assert.equal(await page.locator("#nav button[aria-current=true]").innerText(),name);
+    assert.ok(await page.locator("#view").isVisible());
+    await page.locator("#nav").getByRole("button",{name:"Planeta",exact:true}).click();
+    await page.locator("#reference-cockpit").waitFor({state:"visible"});
+   }
+   await page.locator("#reference-cockpit").getByRole("button",{name:"Planeta",exact:true}).click();
+   await page.locator("#reference-cockpit").waitFor({state:"visible"});
+  }
+  const development=page.getByRole("button",{name:"Desarrollar planeta",exact:true});
+  assert.equal(await development.count(),1,"exactly one accessible development button");
+  await development.click();
   assert.equal(await page.locator(".structure").count(),6);
   await page.getByRole("button",{name:"Mejorar",exact:true}).first().click();
   await page.locator("#timer").waitFor();
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("nova-imperium-v1")).worlds["0:0:2"].job));
   await page.reload({waitUntil:"networkidle"});
-  assert.ok(await page.locator("#timer").count());
+  await page.locator("#timer").waitFor({state:"visible"});
+  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("nova-imperium-v1")).worlds["0:0:2"].job));
   for(const name of ["Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio","Planeta"]){await page.getByRole("button",{name,exact:true}).click();if(name!=="Planeta"||width<850)assert.ok(await page.locator("#view").innerText());}
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
   await page.close();
