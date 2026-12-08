@@ -79,6 +79,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/alliances.sql
       - name: Install diplomacy and collective rankings
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/diplomacy.sql
+      - name: Install audit chronology guards
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/audit-hardening.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
@@ -115,3 +117,5 @@ jobs:
         run: python3 backend/test_catalog.py
       - name: Verify military feature gates
         run: python3 backend/test_features.py
+      - name: Verify strict JSON and chronology security
+        run: python3 backend/test_audit.py

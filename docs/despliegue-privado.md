@@ -24,3 +24,5 @@ CI adicional usa base PostgreSQL desechable, instalación desde cero, rechazo de
 Referencia de versión Gunicorn: https://pypi.org/project/gunicorn/27.0.1/
 
 **Compatibilidad de restauración:** los scripts seleccionan las herramientas PostgreSQL 16 de /usr/lib/postgresql/16/bin y rechazan otra versión mayor. El primer ensayo tras corregir la protección de roles pasó instalación, logins y HTTP, pero falló al restaurar por un cliente más reciente que el servidor (transaction_timeout). CI instala explícitamente postgresql-client-16 para corregirlo. No cambiar la versión del servidor sin revisar ambas herramientas.
+
+Alpha 1.0.6: instalar audit-hardening.sql después de diplomacy.sql. En CI se usan herramientas del contenedor postgres:16 para evitar dependencia de apt del runner. En VM se mantienen herramientas locales 16. Ver docs/auditoria-1.0.6.md; no abrir públicamente.

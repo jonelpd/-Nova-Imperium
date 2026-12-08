@@ -36,10 +36,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate shell scripts
         run: for f in deploy/*.sh; do bash -n "$f"; done
-      - name: Install PostgreSQL 16 client tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-16
       - name: Install runtime dependencies
         run: python3 -m pip install -r deploy/requirements.txt
       - name: Install fresh database and seed private universe
@@ -60,9 +56,8 @@ jobs:
           gunicorn --bind 127.0.0.1:8080 --workers 2 --threads 4 --worker-class gthread api:application &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8080/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"]=="1.0.5"'
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8080/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"]=="1.0.6"'
       - name: Rehearse database backup and restore
         run: |
           export NOVA_BACKUP_DIR="$(mktemp -d)"
-          bash deploy/backup.sh
-          bash deploy/verify-backup.sh "$(find "$NOVA_BACKUP_DIR" -name '*.dump' -print -quit)"
+          docker run --rm --network host -e PGHOST=127.0.0.1 -e PGUSER -e PGPASSWORD -e PGDATABASE -e NOVA_BACKUP_DIR=/backup -v "$PWD/deploy:/scripts:ro" -v "$NOVA_BACKUP_DIR:/backup" postgres:16 bash -euc 'bash /scripts/backup.sh; bash /scripts/verify-backup.sh "$(find /backup -name "*.dump" -print -quit)"'

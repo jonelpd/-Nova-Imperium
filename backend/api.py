@@ -44,6 +44,17 @@ def db_connect():
     return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5,
                           options="-c statement_timeout=5000 -c lock_timeout=3000")
 
+def unique_json_pairs(pairs):
+    out={}
+    for key,value in pairs:
+        if key in out:
+            raise ValueError("Duplicate JSON key")
+        out[key]=value
+    return out
+
+def reject_json_constant(value):
+    raise ValueError("Non-finite JSON number")
+
 def read_json(env):
     if env.get("CONTENT_TYPE", "").split(";")[0].strip().lower() != "application/json":
         raise ApiError(415, "Se requiere JSON")
@@ -51,11 +62,14 @@ def read_json(env):
         size = int(env.get("CONTENT_LENGTH") or "0")
         if not 0 < size <= 4096:
             raise ApiError(413, "Tamaño de solicitud inválido")
-        value = json.loads(env["wsgi.input"].read(size))
+        raw=env["wsgi.input"].read(size)
+        if len(raw)!=size:
+            raise ValueError("Truncated JSON")
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_pairs, parse_constant=reject_json_constant)
         if not isinstance(value, dict):
             raise ValueError()
         return value
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         raise ApiError(400, "JSON inválido") from None
 
 def validate_found(body):
@@ -510,7 +524,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"1.0.5"}
+                status,payload=200,{"service":"nova-onboarding","version":"1.0.6"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
