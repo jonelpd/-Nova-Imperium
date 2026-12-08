@@ -5,8 +5,15 @@
 .ref-sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 #reference-cockpit .ref-nav{display:contents}
 #reference-cockpit .ref-hit{position:absolute;display:block;z-index:3;min-height:0;min-width:0;margin:0;padding:0;border:1px solid transparent;border-radius:6px;box-shadow:none;background:transparent;color:transparent;text-decoration:none;cursor:pointer;transition:box-shadow .15s,background .15s}
-#reference-cockpit .ref-hit:hover{border-color:#72eaff;background:#55ccff12;box-shadow:inset 0 0 18px #65dcff48,0 0 12px #42caff88}
-#reference-cockpit .ref-primary:hover{border-color:#ffe7a0;background:#ffca491a;box-shadow:0 0 18px #ffca4988}
+/* Recolour the actual painted cyan artwork on interaction, preserving its icon and lettering. */
+#reference-cockpit .ref-hit::before{content:"";position:absolute;inset:-1px;pointer-events:none;opacity:0;clip-path:polygon(5% 0,95% 0,100% 20%,100% 80%,95% 100%,5% 100%,0 80%,0 20%);transition:opacity .15s}
+#reference-cockpit .ref-nav .ref-hit::before{clip-path:polygon(13% 0,97% 0,100% 18%,88% 100%,3% 100%,0 82%)}
+#reference-cockpit .ref-hit:is(:hover,:focus-visible,:active){border-color:#ffdc81;background:#ffbb2912;box-shadow:inset 0 0 12px #ffcf6655,0 0 13px #ffb82b99}
+@supports (backdrop-filter:hue-rotate(-145deg)){
+ #reference-cockpit .ref-hit:not([data-ref-tab="Planeta"]):not(.ref-primary):is(:hover,:focus-visible,:active){border-color:transparent;background:transparent;box-shadow:0 0 11px #ffb82b55}
+ #reference-cockpit .ref-hit:not([data-ref-tab="Planeta"]):not(.ref-primary):is(:hover,:focus-visible,:active)::before{opacity:1;backdrop-filter:hue-rotate(-145deg) saturate(1.65) brightness(1.28);background:#ffbc2010}
+}
+#reference-cockpit .ref-hit[data-ref-tab="Planeta"]:is(:hover,:focus-visible,:active),#reference-cockpit .ref-primary:is(:hover,:focus-visible,:active){border-color:#ffe7a0;background:#ffca491a;box-shadow:0 0 18px #ffca4988}
 #reference-cockpit .ref-hit:focus-visible{outline:2px solid #fff2bd;outline-offset:2px}
 .ref-resource{position:absolute;display:flex;align-items:center;gap:.65cqw;white-space:nowrap;font-size:1.04cqw;line-height:1;font-family:Arial,sans-serif;color:#f3f8ff;background:linear-gradient(90deg,#051d2cf0 0%,#061d2ce0 65%,transparent);text-shadow:0 1px 3px #000}
 .ref-resource b{font-size:1.24cqw;color:#ffdd79;letter-spacing:.02em}.ref-resource small{font-size:.92cqw;color:#45eaff}

@@ -17,6 +17,26 @@ try{
   if(width<850){const rect=await page.locator(".planetHD img").boundingBox();assert.ok(rect.width>190&&rect.height>190);}
   await page.screenshot({path:"visual-"+width+".png",fullPage:true});
   if(width>=850){const actual=await page.locator("#reference-cockpit").boundingBox();assert.ok(actual.width>1000&&actual.height>650);for(const n of ["Planeta","Construcción","Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio"]){assert.equal(await page.locator("#reference-cockpit").getByRole("button",{name:n,exact:true}).count(),1);}}
+  // Hover the painted artwork without navigating and verify it returns to rest.
+  if(width>=850){
+   const targets=page.locator("#reference-cockpit .ref-hit");
+   assert.equal(await targets.count(),13);
+   for(const hit of await targets.all()){
+    await hit.hover();
+    const style=await hit.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,filter:getComputedStyle(el,"::before").backdropFilter,opacity:getComputedStyle(el,"::before").opacity,gold:el.matches('[data-ref-tab="Planeta"],.ref-primary')}));
+    assert.notEqual(style.shadow,"none");
+    if(!style.gold){assert.match(style.filter,/hue-rotate/);assert.equal(style.opacity,"1");}
+    if(await hit.getAttribute("data-ref-tab")==="Construcción")await page.screenshot({path:"visual-gold-hover.png",fullPage:true});
+    await page.mouse.move(0,0);
+    assert.equal(await hit.evaluate(el=>getComputedStyle(el,"::before").opacity),"0");
+    assert.ok(await page.locator("#reference-cockpit").isVisible());
+   }
+  }else{
+   const hit=page.locator("#nav").getByRole("button",{name:"Construcción",exact:true});
+   await hit.hover();
+   assert.equal(await hit.evaluate(el=>getComputedStyle(el).borderTopColor),"rgb(255, 206, 114)");
+   await page.mouse.move(0,0);
+  }
   // Check real clickable hotspots, not just their presence in the DOM.
   if(width>=850){
    for(const name of ["Construcción","Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio"]){
