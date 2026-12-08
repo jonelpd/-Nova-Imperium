@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Run as postgres or dedicated trusted backup operator on the local server.
 set -euo pipefail
+# Match PostgreSQL server major version, not the default client on PATH.
+export PATH="/usr/lib/postgresql/16/bin:$PATH"
+for cmd in pg_dump pg_restore; do
+  [[ "$("$cmd" --version)" =~ PostgreSQL\)\ 16\. ]] || { echo 'PostgreSQL 16 client required' >&2; exit 1; }
+done
 umask 077
 dir="${NOVA_BACKUP_DIR:-/var/backups/nova-imperium}"
 [[ -d "$dir" && -w "$dir" ]] || { echo 'Backup directory missing or not writable' >&2; exit 1; }

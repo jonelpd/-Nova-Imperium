@@ -36,6 +36,10 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate shell scripts
         run: for f in deploy/*.sh; do bash -n "$f"; done
+      - name: Install PostgreSQL 16 client tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-16
       - name: Install runtime dependencies
         run: python3 -m pip install -r deploy/requirements.txt
       - name: Install fresh database and seed private universe
