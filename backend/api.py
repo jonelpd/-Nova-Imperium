@@ -256,12 +256,50 @@ def unload_loot_command(conn,empire_id,body):
         raise
     return 200,{"loot":result}
 
+def market_command(conn,empire_id,body):
+    kind=body.get("kind")
+    if kind!="market_cancel" and os.environ.get("NOVA_MARKET_ENABLED")!="1":
+        raise ApiError(403,"Mercado desactivado")
+    try:
+        if not isinstance(body.get("requestId"),str): raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        if kind=="market_create":
+            if set(body)!={"kind","requestId","giveResource","giveAmount","wantResource","wantAmount"}: raise ValueError()
+            g,w=body["giveResource"],body["wantResource"]
+            gn,wn=body["giveAmount"],body["wantAmount"]
+            if g not in ("metal","cristal","hidrogeno") or w not in ("metal","cristal","hidrogeno") or g==w or any(type(n) is not int or not 1<=n<=100000 for n in (gn,wn)): raise ValueError()
+            query="SELECT nova.create_market_offer(%s,%s,%s,%s,%s,%s) AS result"
+            params=(empire_id,rid,g,gn,w,wn)
+        else:
+            if set(body)!={"kind","requestId","offerId"} or not isinstance(body["offerId"],str): raise ValueError()
+            query="SELECT nova.accept_market_offer(%s,%s,%s) AS result" if kind=="market_accept" else "SELECT nova.cancel_market_offer(%s,%s,%s) AS result"
+            params=(empire_id,rid,uuid.UUID(body["offerId"]))
+    except (ValueError,TypeError):
+        raise ApiError(400,"Oferta inválida") from None
+    try:
+        result=conn.execute(query,params).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Offer not found"):
+            raise ApiError(404,"Imperio u oferta no encontrado") from None
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Offer limit":"Límite de ofertas","Offer closed":"Oferta cerrada","Offer unavailable":"Oferta no disponible","Insufficient resources":"Recursos insuficientes","Market storage full":"Almacén sin espacio","Invalid offer":"Oferta inválida"}
+        if msg in messages: raise ApiError(409,messages[msg]) from None
+        raise
+    return 200,{"market":result}
+
 def route(env, account, conn):
     method,path=env["REQUEST_METHOD"],env["PATH_INFO"]
     if method=="GET" and path=="/v1/universes":
         return 200,{"universes":conn.execute("SELECT id,slug,name FROM nova.universes WHERE state='open' ORDER BY id LIMIT 100").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
+    market=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/market",path)
+    if method=="GET" and market:
+        u=int(market.group(1))
+        if u>9223372036854775807: raise ApiError(404,"Universo no disponible")
+        result=conn.execute("SELECT nova.read_market(%s) AS result",(u,)).fetchone()["result"]
+        if result is None: raise ApiError(404,"Mercado no disponible")
+        return 200,result
     ranking=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/ranking",path)
     if method=="GET" and ranking:
         u=int(ranking.group(1))
@@ -297,6 +335,8 @@ def route(env, account, conn):
             raise ApiError(404,"Imperio no encontrado") from None
         body=read_json(env)
         kind=body.get("kind")
+        if kind in ("market_create","market_accept","market_cancel"):
+            return market_command(conn,empire_id,body)
         if kind=="unload_loot":
             return unload_loot_command(conn,empire_id,body)
         if kind in ("attack","conquer"):
@@ -369,7 +409,7 @@ def make_app(auth=verify_token, connect=db_connect):
             if env["REQUEST_METHOD"]=="OPTIONS":
                 status,payload=204,None
             elif env["REQUEST_METHOD"]=="GET" and env["PATH_INFO"]=="/health":
-                status,payload=200,{"service":"nova-onboarding","version":"0.9.7"}
+                status,payload=200,{"service":"nova-onboarding","version":"0.9.8"}
             else:
                 token=env.get("HTTP_AUTHORIZATION","")
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
