@@ -17,6 +17,7 @@ let uncertain=false,features={pvp:false,conquest:false},sector=null;
 function image(slug,alt){const i=node("img");i.src="assets/hd/"+slug+".webp";i.alt=alt;i.loading="lazy";return i;}
 function fmt(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleString("es-ES",{maximumFractionDigits:2}):"—";}
 function tile(title,value,art,detail){const n=node("div",undefined,"tile");if(art)n.append(image(art,title));n.append(node("p",title),node("strong",value));if(detail)n.append(node("p",detail,"muted"));return n;}
+function meter(label,value,limit){const bar=node("meter");bar.min=0;bar.max=Math.max(1,Number(limit)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute("aria-label",label);return bar;}
 function tiles(parent,items){const grid=node("div",undefined,"tiles");grid.append(...items);parent.append(grid);}
 function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
 function lock(v){busy=v;document.querySelectorAll("button").forEach(b=>b.disabled=v||b.dataset.blocked==="true"||(!client&&["signin","signup"].includes(b.id)));if(!v&&client){$("found-button").disabled=$("universe").options.length===0||!$("races").querySelector("input");}}
@@ -77,9 +78,10 @@ function renderWorld(){
   $("world").replaceChildren();if(!p)return;
   const panel=node("section",undefined,"panel"),head=node("div",undefined,"world-head");
   if(Object.hasOwn(planets,p.type))head.append(image("planet-"+planets[p.type],p.type));
-  head.append(node("h2",(p.homeworld?"Planeta natal · ":"Colonia · ")+p.type+" ["+p.galaxy+":"+p.system+":"+p.orbit+"]"));panel.append(head);
-  tiles(panel,["metal","cristal","hidrogeno"].map(k=>tile(k[0].toUpperCase()+k.slice(1),fmt(p.resources[k]),"resource-"+k,"+"+fmt(p.productionPerHour[k])+" / hora")));
-  panel.append(node("p","Energía: "+fmt(p.energy.generated)+" generada / "+fmt(p.energy.demand)+" demandada · Capacidad por recurso: "+fmt(p.storageCapacity)));
+  const info=node("div",undefined,"world-telemetry");info.append(node("small","TELEMETRÍA ORBITAL"),node("h2",(p.homeworld?"Planeta natal · ":"Colonia · ")+p.type),node("p","Galaxia "+p.galaxy+" · Sistema "+p.system+" · Órbita "+p.orbit));head.append(info);panel.append(head);
+  const hud=node("div",undefined,"resource-hud");
+  for(const k of ["metal","cristal","hidrogeno"]){const label=k[0].toUpperCase()+k.slice(1),card=tile(label,fmt(p.resources[k]),"resource-"+k,"+"+fmt(p.productionPerHour[k])+" / hora · Máx. "+fmt(p.storageCapacity));card.append(meter("Almacén de "+label,p.resources[k],p.storageCapacity));hud.append(card);}
+  const power=tile("Energía",fmt(p.energy.generated-p.energy.demand),"resource-energia",fmt(p.energy.generated)+" generada / "+fmt(p.energy.demand)+" demandada");power.append(meter("Energía utilizada",p.energy.demand,p.energy.generated));hud.append(power);panel.append(hud);
   panel.append(node("h2","Instalaciones"));
   if(p.construction)panel.append(jobView(p.construction,"Construcción: "+(buildings[p.construction.buildingId]?.[0]||p.construction.buildingId)));
   tiles(panel,Object.entries(buildings).map(([id,[label,art]])=>{
@@ -210,5 +212,5 @@ $("planet").addEventListener("change",()=>{renderWorld();renderSector();});
 $("retry-order").addEventListener("click",()=>perform(retryOrder));
 setInterval(()=>{updateTimers();updateMissionTimers();},1000);
 // A verification redirect may contain a token fragment. Do not retain or use it.
-if(location.hash){history.replaceState(null,"",location.pathname+location.search);}
+if(location.hash&&!["#world","#research-panel","#galactic-panel","#community-panel","#operations-panel"].includes(location.hash)){history.replaceState(null,"",location.pathname+location.search);}
 if(configReady(config)){client=createClient(config);lock(false);status("Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}

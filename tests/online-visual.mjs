@@ -1,0 +1,47 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({headless:true,executablePath:process.env.NOVA_TEST_CHROME||undefined,args:["--no-sandbox"]});
+const id="11111111-1111-4111-8111-111111111111";
+try{
+ for(const [width,height] of [[1440,900],[390,844]]){
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:"reduce"});
+  const errors=[],bad=[];page.on("pageerror",e=>errors.push(String(e)));page.on("response",r=>{if(r.status()>=400)bad.push(r.url())});
+  const url="http://127.0.0.1:8765/online.html";
+  await page.goto(url,{waitUntil:"networkidle"});
+  assert.match(await page.locator("#status").innerText(),/aún no conectado/);
+  assert.ok(await page.locator("#signin").isDisabled());
+  assert.ok(await page.locator("#signup").isDisabled());
+  await page.locator(".access-visual img").evaluate(img=>img.decode());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:"visual-online-access-"+width+".png",fullPage:true});
+  // Only test routes are intercepted. No external service or real credentials.
+  await page.route("**/online/config.mjs",r=>r.fulfill({contentType:"text/javascript",body:'export default {enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};'}));
+  const planet={planetId:"1",type:"Terrestre",homeworld:true,galaxy:1,system:1,orbit:3,resources:{metal:5000,cristal:2500,hidrogeno:1000},productionPerHour:{metal:120,cristal:80,hidrogeno:40},storageCapacity:100000,energy:{generated:100,demand:60},buildings:{metal:1,cristal:1,hidrogeno:1,solar:1},inventory:{}};
+  const responses={"/v1/universes":{universes:[{id:1,name:"Alpha"}]},"/v1/races":{races:[{id:"aster"}]},"/v1/me/empires":{empires:[{empire_id:id,name:"Imperio de prueba",race_id:"aster",universe_id:1}]},"/v1/catalog":{units:[],technologies:[]},"/v1/features":{pvp:false,conquest:false},["/v1/empires/"+id+"/state"]:{empire:{name:"Imperio de prueba",race_id:"aster",universe_id:1,server_time:new Date().toISOString(),planets:[planet],research:{}}}};
+  await page.route(/https:\/\/(auth|api)\.example\.invalid\//,async r=>{
+   const u=new URL(r.request().url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
+   if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
+   const body=u.hostname==="auth.example.invalid"?{access_token:"test-only-token",expires_in:3600,user:{email_confirmed_at:"2026-01-01"}}:responses[u.pathname];
+   assert.ok(body,"unexpected request "+u.pathname);
+   await r.fulfill({json:body,headers});
+  });
+  await page.reload({waitUntil:"networkidle"});
+  await page.locator("#email").fill("test@example.invalid");await page.locator("#password").fill("test-password-only");
+  await page.locator("#signin").click();
+  await page.getByRole("button",{name:"Imperio de prueba · Terranos de Aster"}).click();
+  await page.locator("#command").waitFor();
+  assert.equal(await page.locator(".resource-hud meter").count(),4);
+  assert.equal(await page.getByLabel("Almacén de Metal").evaluate(x=>x.value),5000);
+  assert.equal(await page.getByLabel("Energía utilizada").evaluate(x=>x.value),60);
+  assert.equal(await page.getByLabel("Energía utilizada").evaluate(x=>x.max),100);
+  await page.locator(".world-head img").evaluate(img=>img.decode());
+  for(const a of await page.locator(".command-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1);}
+  await page.getByRole("link",{name:"Investigación",exact:true}).click();
+  assert.equal(new URL(page.url()).hash,"#research-panel");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.screenshot({path:"visual-online-command-"+width+".png",fullPage:true});
+  assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
+  await page.close();
+ }
+}finally{await browser.close();}
+console.log("Online portal visual checks passed with isolated test responses");

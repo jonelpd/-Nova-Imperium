@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'index.html'
+      - 'online.html'
+      - 'online/**'
+      - 'tests/online-visual.mjs'
       - 'assets/**'
       - 'tests/visual-smoke.mjs'
       - '.github/workflows/visual.yml'
@@ -30,6 +33,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
           node tests/visual-smoke.mjs
+          node tests/online-visual.mjs
       - name: Save real browser screenshots
         if: always()
         uses: actions/upload-artifact@v4

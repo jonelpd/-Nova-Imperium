@@ -4,11 +4,11 @@
 
 | Prioridad | Hallazgo | Estado |
 |---|---|---|
-| Alta | sync_until aceptaba fechas futuras y permitía invocación interna directa sin barrera de combate | Guardas añadidas, CI pendiente |
-| Alta | Descarga/retorno militar interno podía adelantarse a evento de retorno | Guarda de evento y fecha, CI pendiente |
-| Alta | Resultado de batalla sin outcome podía satisfacer condición SQL de conquista por NULL | Rechazo explícito de resultado inválido, CI pendiente |
-| Media | JSON repetido, no finito, truncado o excesivamente anidado | Rechazo estricto en API, CI pendiente |
-| Media | Copia/restauración con cliente más reciente incompatible; instalación de paquete 16 en CI no disponible | Ensayo mediante contenedor postgres:16, CI pendiente |
+| Alta | sync_until aceptaba fechas futuras y permitía invocación interna directa sin barrera de combate | Guardas añadidas, CI 48047347517 superada |
+| Alta | Descarga/retorno militar interno podía adelantarse a evento de retorno | Guarda de evento y fecha, CI 48047347517 superada |
+| Alta | Resultado de batalla sin outcome podía satisfacer condición SQL de conquista por NULL | Rechazo explícito de resultado inválido, CI 48047347517 superada |
+| Media | JSON repetido, no finito, truncado o excesivamente anidado | Rechazo estricto en API, CI 48047347517 superada |
+| Media | Copia/restauración con cliente más reciente incompatible; instalación de paquete 16 en CI no disponible | Ensayo mediante contenedor postgres:16, CI 48047347374 superada |
 | Alta | Rol nova_onboarding de confianza puede modificar directamente saldos/órdenes propias y llamar a helpers internos, incluido unload_transport_cargo; una credencial comprometida tiene impacto transversal por GUC | Pendiente: interfaz SQL de capacidades mínimas, eliminar DML directo y separar identidades. Nunca exponer credencial |
 | Alta | Batalla corrupta puede bloquear imperios y cambios diplomáticos; reintentos sin cola persistente de incidentes | Pendiente: backoff persistente, diagnóstico y reparación autorizada, sin saltar cronología |
 | Alta | No hay protección completa contra multicuentas, mercado de transferencias asimétricas ni abuso de membresía | Pendiente antes de competencia |
