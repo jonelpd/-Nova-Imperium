@@ -1,0 +1,10 @@
+-- Fresh isolated database, administrator only. OS users authenticate by peer.
+BEGIN;
+CREATE ROLE nova_api LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 16;
+CREATE ROLE nova_worker LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 4;
+GRANT nova_onboarding TO nova_api;
+GRANT nova_onboarding,nova_event_scan,nova_battle_worker,nova_npc_worker TO nova_worker;
+REVOKE CONNECT,TEMPORARY ON DATABASE nova_imperium FROM PUBLIC;
+GRANT CONNECT ON DATABASE nova_imperium TO nova_api,nova_worker;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+COMMIT;

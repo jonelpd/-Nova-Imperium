@@ -1,0 +1,17 @@
+[Unit]
+Description=Nova Imperium local database backup
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=postgres
+Group=postgres
+Environment=NOVA_BACKUP_DIR=/var/backups/nova-imperium
+ExecStart=/bin/bash /opt/nova-imperium/deploy/backup.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/nova-imperium
+UMask=0077

@@ -19,3 +19,6 @@ Instalar npc.sql después de conquest.sql. Conceder SET ROLE nova_npc_worker sol
 
 ## Alpha 0.9.7
 Instalar expansion-ranking.sql después de npc.sql. Mismo rol nova_npc_worker; recalcula un ranking de universo vencido por ciclo. La planificación NPC deshabilitada sigue permitiendo finalizar colonizaciones pendientes.
+
+## Alpha 1.0.5
+Instalación privada reproducible y servicio systemd en deploy/. Ver docs/despliegue-privado.md. Worker usa LOGIN nova_worker NOINHERIT por peer, con SET ROLE a roles internos. No activar NPC hasta revisar entorno.

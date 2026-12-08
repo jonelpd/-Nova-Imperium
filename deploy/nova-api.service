@@ -1,0 +1,29 @@
+[Unit]
+Description=Nova Imperium API (private alpha)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=nova_api
+Group=nova_api
+WorkingDirectory=/opt/nova-imperium/backend
+EnvironmentFile=/etc/nova-imperium/api.env
+ExecStart=/opt/nova-imperium/venv/bin/gunicorn --bind 127.0.0.1:8080 --workers 2 --threads 4 --worker-class gthread --timeout 30 --graceful-timeout 20 --max-requests 2000 --max-requests-jitter 200 --error-logfile - api:application
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=35
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,28 @@
+[Unit]
+Description=Nova Imperium persistent event worker
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=nova_worker
+Group=nova_worker
+WorkingDirectory=/opt/nova-imperium/backend
+EnvironmentFile=/etc/nova-imperium/worker.env
+ExecStart=/opt/nova-imperium/venv/bin/python -u worker.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

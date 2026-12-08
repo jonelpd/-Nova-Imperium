@@ -1,0 +1,64 @@
+name: Private deployment rehearsal
+on:
+  push:
+    paths:
+      - 'deploy/**'
+      - 'backend/**'
+      - '.github/workflows/deployment.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nova_test
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: nova_imperium
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nova_test -d nova_imperium"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: nova_test
+      PGPASSWORD: local_ci_only
+      PGDATABASE: nova_imperium
+      DATABASE_URL: postgresql://nova_test:local_ci_only@localhost:5432/nova_imperium
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate shell scripts
+        run: bash -n deploy/install-db.sh deploy/backup.sh deploy/verify-backup.sh
+      - name: Install runtime dependencies
+        run: python3 -m pip install -r deploy/requirements.txt
+      - name: Install fresh database and seed private universe
+        run: |
+          bash deploy/install-db.sh
+          psql -X -v ON_ERROR_STOP=1 -f deploy/seed-private.sql
+          if bash deploy/install-db.sh; then echo 'Unsafe reinstallation'; exit 1; fi
+      - name: Exercise actual restricted runtime logins
+        env:
+          NOVA_CI_API_URL: postgresql://nova_api:ci_only_api@localhost:5432/nova_imperium
+          NOVA_CI_WORKER_URL: postgresql://nova_worker:ci_only_worker@localhost:5432/nova_imperium
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "ALTER ROLE nova_api PASSWORD 'ci_only_api'; ALTER ROLE nova_worker PASSWORD 'ci_only_worker';"
+          python3 backend/test_deployment.py
+      - name: Test real WSGI HTTP health endpoint
+        working-directory: backend
+        run: |
+          gunicorn --bind 127.0.0.1:8080 --workers 2 --threads 4 --worker-class gthread api:application &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8080/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["version"]=="1.0.5"'
+      - name: Rehearse database backup and restore
+        run: |
+          export NOVA_BACKUP_DIR="$(mktemp -d)"
+          bash deploy/backup.sh
+          bash deploy/verify-backup.sh "$(find "$NOVA_BACKUP_DIR" -name '*.dump' -print -quit)"
