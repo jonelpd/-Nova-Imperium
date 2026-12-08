@@ -7,22 +7,23 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(String(e)));
   const bad=[];page.on("response",r=>{if(r.status()>=400)bad.push(r.url())});
   await page.goto("http://127.0.0.1:8765/",{waitUntil:"networkidle"});
-  await page.locator(".command-panel").waitFor();
-  await page.locator(".planetHD img").evaluate(img=>img.decode());
+  await page.locator(width>=850?"#reference-cockpit":".command-panel").waitFor();
+  if(width>=850){assert.equal(await page.locator("#reference-art").evaluate(x=>x.naturalWidth),1672);assert.ok(await page.locator("#ref-metal").innerText());assert.ok(await page.locator("#reference-cockpit").evaluate(x=>x.getBoundingClientRect().bottom<=innerHeight+1));}
+  await page.locator(width>=850?"#reference-art":".planetHD img").evaluate(img=>img.decode());
   assert.equal(await page.locator("#nav button").count(),10);
   assert.equal(await page.locator(".resource-meter").count(),4);
   assert.equal((await page.locator("#hud-metal").innerText()).replace(/[^0-9]/g,""),"5000");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"page horizontal overflow");
-  const rect=await page.locator(".planetHD img").boundingBox();assert.ok(rect.width>190&&rect.height>190);
+  if(width<850){const rect=await page.locator(".planetHD img").boundingBox();assert.ok(rect.width>190&&rect.height>190);}
   await page.screenshot({path:"visual-"+width+".png",fullPage:true});
-  await page.getByRole("button",{name:"Desarrollar planeta"}).click();
+  await page.getByRole("button",{name:"Desarrollar planeta",exact:true}).click();
   assert.equal(await page.locator(".structure").count(),6);
   await page.getByRole("button",{name:"Mejorar",exact:true}).first().click();
   await page.locator("#timer").waitFor();
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("nova-imperium-v1")).worlds["0:0:2"].job));
   await page.reload({waitUntil:"networkidle"});
   assert.ok(await page.locator("#timer").count());
-  for(const name of ["Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio","Planeta"]){await page.locator("#nav").getByRole("button",{name,exact:true}).click();assert.ok(await page.locator("#view").innerText());}
+  for(const name of ["Investigación","Astillero","Defensa","Flotas","Informes","Universo","Galaxia","Imperio","Planeta"]){await page.locator("#nav").getByRole("button",{name,exact:true}).click();if(name!=="Planeta"||width<850)assert.ok(await page.locator("#view").innerText());}
   assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
   await page.close();
  }
