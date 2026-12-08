@@ -40,6 +40,18 @@ def verify_token(token):
     except (URLError, TimeoutError, ValueError, KeyError, TypeError):
         raise ApiError(503, "Autenticación temporalmente no disponible") from None
 
+def enforce_alpha_access(account):
+    """Fail closed on Northflank until explicit authorized player UUIDs exist."""
+    raw = os.environ.get("NOVA_ALPHA_ALLOWED_USERS")
+    if raw is None and not os.environ.get("NF_PROJECT_ID"):
+        return
+    try:
+        allowed = {uuid.UUID(value.strip()) for value in (raw or "").split(",") if value.strip()}
+    except ValueError:
+        raise ApiError(503, "Lista Alpha no configurada") from None
+    if not allowed or account not in allowed:
+        raise ApiError(403, "Acceso reservado a jugadores Alpha autorizados")
+
 def db_connect():
     return psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5,
                           options="-c statement_timeout=5000 -c lock_timeout=3000")
@@ -530,6 +542,7 @@ def make_app(auth=verify_token, connect=db_connect):
                 if not token.startswith("Bearer ") or not 1<=len(token[7:])<=8192 or any(c.isspace() for c in token[7:]):
                     raise ApiError(401,"Inicia sesión")
                 account=auth(token[7:])
+                enforce_alpha_access(account)
                 with connect() as conn:
                     # Transaction-local identity, derived only from verified authentication.
                     conn.execute("SELECT set_config('nova.account_id',%s,true)",(str(account),))

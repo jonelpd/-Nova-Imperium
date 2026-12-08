@@ -5,6 +5,7 @@ import io
 import json
 import os
 import unittest
+from unittest.mock import patch
 import uuid
 import psycopg
 from psycopg.rows import dict_row
@@ -32,7 +33,34 @@ def request(method,path,token="alice",body=None):
     response=b"".join(app(env,lambda status,headers:result.append(int(status.split()[0]))))
     return result[0],json.loads(response) if response else None
 
+class TestAlphaAccess(unittest.TestCase):
+    def test_alpha_gate_before_db(self):
+        def no_db():
+            self.fail("Denied request reached the database")
+        denied_app=make_app(auth,no_db)
+        def call(token):
+            result=[]
+            env={"REQUEST_METHOD":"GET","PATH_INFO":"/v1/me/empires",
+                 "HTTP_AUTHORIZATION":"Bearer "+token}
+            b"".join(denied_app(env,lambda status,headers:result.append(int(status.split()[0]))))
+            return result[0]
+        with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":str(A)}):
+            self.assertEqual(call("bob"),403)
+            self.assertEqual(call("forged"),401)
+        with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":""}):
+            self.assertEqual(call("alice"),403)
+        with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":"not-a-uuid"}):
+            self.assertEqual(call("alice"),503)
+        with patch.dict(os.environ,{"NF_PROJECT_ID":"default"}):
+            os.environ.pop("NOVA_ALPHA_ALLOWED_USERS",None)
+            self.assertEqual(call("alice"),403)
+
 class TestOnboarding(unittest.TestCase):
+    def test_alpha_gate_accepts_listed_user(self):
+        with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":str(A)}):
+            self.assertEqual(request("GET","/v1/me/empires","alice")[0],200)
+            self.assertEqual(request("GET","/v1/me/empires","bob")[0],403)
+
     @classmethod
     def setUpClass(cls):
         with psycopg.connect(URL) as c:
