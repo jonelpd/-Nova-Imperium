@@ -10,3 +10,6 @@ Estado: PostgreSQL 16 creado por el propietario; captura confirma Free, Running,
 5. Autenticación externa y origen HTTPS exacto todavía pendientes. No habilitar online/config.mjs ni abrir registro o universo sin auditoría y prueba real entre dos cuentas. Probar límites de memoria y CPU, copias de seguridad y monitorización antes de ampliar.
 
 Los Dockerfiles son preparación inicial, no un despliegue. Conservan los scripts de VM existentes. No se añaden entidades de juego ni arte.
+
+## Actualización: instalación completada
+La salida del instalador ejecutado por el propietario confirma 50.356 planetas y universo cerrado. No volver a ejecutar el instalador. Conectar como administrador a nova_imperium por túnel TLS, ejecutar \password nova_api y \password nova_worker con contraseñas fuertes independientes guardadas en un gestor. Verificar cada login antes de desplegar; no usar POSTGRES_URI_ADMIN como DATABASE_URL. Mantener credenciales separadas por servicio, sin argumentos de build. Antes de abrir acceso, comprobar backup/restauración de la base nueva (no asumir que el backup del addon incluye bases adicionales), autenticación y pruebas de permisos.
