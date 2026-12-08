@@ -36,7 +36,23 @@ DO $$
 BEGIN
  IF current_database() <> 'nova_imperium' OR current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'Wrong database/version'; END IF;
  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname NOT IN ('public','information_schema') AND nspname NOT LIKE 'pg_%') THEN RAISE EXCEPTION 'Unexpected schema'; END IF;
- IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public') THEN RAISE EXCEPTION 'Existing public objects'; END IF;
+ -- Northflank template1 contains extension-owned monitoring views. Allow only the observed pairs.
+ IF EXISTS (
+   SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND NOT (
+     c.relkind='v' AND EXISTS (
+       SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid=d.refobjid
+       WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.objsubid=0
+         AND d.refclassid='pg_extension'::regclass AND d.refobjsubid=0 AND d.deptype='e'
+         AND (c.relname::text,e.extname::text) IN (
+           ('pg_stat_statements_info','pg_stat_statements'),
+           ('pg_stat_statements','pg_stat_statements'),
+           ('pg_stat_kcache_detail','pg_stat_kcache'),
+           ('pg_stat_kcache','pg_stat_kcache')
+         )
+     )
+   )
+ ) THEN RAISE EXCEPTION 'Unexpected public objects; manual review required'; END IF;
  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('nova_onboarding','nova_event_scan','nova_battle_worker','nova_npc_worker','nova_api','nova_worker')) THEN RAISE EXCEPTION 'Existing Nova roles'; END IF;
 END $$;
 '@
