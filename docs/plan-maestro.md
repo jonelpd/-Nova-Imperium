@@ -335,3 +335,9 @@ Prototipo local sin servidor; tiempos acelerados y economía compartida. No es t
 
 ## Alpha privada — endpoint HTTPS preparado
 - 10 de diciembre de 2026: el propietario mostró puerto 8080 público y respuesta /health de Northflank (nova-onboarding 1.0.6). La URL HTTPS se incorpora a online/config.mjs, conservando enabled=false y registrationEnabled=false. El propietario indica que añadió la lista de acceso; su valor y aplicación no han sido verificados directamente. No publicar acceso jugable hasta confirmar invalidación de los tokens internos previamente expuestos y verificar el control de acceso; mantener puerto privado mientras tanto. No se modifican datos ni configuración de Northflank o Supabase. El universo sigue sin apertura confirmada.
+
+## Rediseño visual de la Alpha — acceso y desarrollo planetario
+- Mejora de composición móvil/escritorio, cabecera compacta, acceso con arte orbital existente y galería pública de cuatro instalaciones, etiquetada como presentación sin partida activa.
+- Vista de planeta con más protagonismo visual, HUD de recursos con acentos por tipo, seis tarjetas de instalaciones con ilustraciones existentes, niveles, costes por recurso y estados derivados de la instantánea del servidor. Se conservan las acciones, validaciones, temporizadores y lógica de órdenes existentes.
+- CSS y módulo versionados para renovar caché. Se amplían pruebas Playwright de escritorio/móvil con respuestas simuladas para comprobar galería, tarjetas e imágenes. Pendiente verificar resultados CI y revisión visual real. Sin nuevas imágenes generadas en esta fase; se reutilizan los WebP del repositorio.
+- Sin cambios en backend, datos, credenciales ni activación online. El propietario confirmó solo la incorporación de NOVA_ALPHA_ALLOWED_USERS; invalidación de tokens internos sigue pendiente de confirmación. Mantener acceso online desactivado.

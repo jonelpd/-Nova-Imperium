@@ -82,18 +82,40 @@ function renderResearch(){
 function renderWorld(){
   const p=snapshot?.planets.find(p=>p.planetId===$("planet").value);
   $("world").replaceChildren();if(!p)return;
-  const panel=node("section",undefined,"panel"),head=node("div",undefined,"world-head");
+  const panel=node("section",undefined,"panel world-panel"),head=node("div",undefined,"world-head");
   if(Object.hasOwn(planets,p.type))head.append(image("planet-"+planets[p.type],p.type));
   const info=node("div",undefined,"world-telemetry");info.append(node("small","TELEMETRÍA ORBITAL"),node("h2",(p.homeworld?"Planeta natal · ":"Colonia · ")+p.type),node("p","Galaxia "+p.galaxy+" · Sistema "+p.system+" · Órbita "+p.orbit));head.append(info);panel.append(head);
   const hud=node("div",undefined,"resource-hud");
   for(const k of ["metal","cristal","hidrogeno"]){const label=k[0].toUpperCase()+k.slice(1),card=tile(label,fmt(p.resources[k]),"resource-"+k,"+"+fmt(p.productionPerHour[k])+" / hora · Máx. "+fmt(p.storageCapacity));card.append(meter("Almacén de "+label,p.resources[k],p.storageCapacity));hud.append(card);}
   const power=tile("Energía",fmt(p.energy.generated-p.energy.demand),"resource-energia",fmt(p.energy.generated)+" generada / "+fmt(p.energy.demand)+" demandada");power.append(meter("Energía utilizada",p.energy.demand,p.energy.generated));hud.append(power);panel.append(hud);
-  panel.append(node("h2","Instalaciones"));
+  panel.append(node("small","DESARROLLO PLANETARIO","section-kicker"),node("h2","Instalaciones"));
   if(p.construction)panel.append(jobView(p.construction,"Construcción: "+(buildings[p.construction.buildingId]?.[0]||p.construction.buildingId)));
-  tiles(panel,Object.entries(buildings).map(([id,[label,art]])=>{
-    const level=p.buildings[id]||0,cost=buildingCost(id,level),card=tile(label,"Nivel "+level,art,costLabel(cost));
-    card.append(actionButton("Mejorar",projectBusy(p)||!canAfford(p.resources,cost),()=>submitOrder({kind:"build",planetId:p.planetId,buildingId:id})));return card;
-  }));
+  const installationGrid=node("div",undefined,"tiles installation-grid");
+  const descriptions={metal:"Extracción de metales para la industria.",cristal:"Cristales para infraestructura y tecnología.",hidrogeno:"Combustible para la expansión espacial.",solar:"Suministro energético de la colonia.",laboratorio:"Centro de desarrollo científico.",astillero:"Fabricación de naves y defensas."};
+  for(const [id,[label,art]] of Object.entries(buildings)){
+    const level=p.buildings[id]||0,cost=buildingCost(id,level),card=node("article",undefined,"tile installation-card");
+    const artBox=node("div",undefined,"installation-art");
+    artBox.append(image(art,label),node("span","Nivel "+level,"level-tag"));
+    const body=node("div",undefined,"installation-body");
+    const occupied=projectBusy(p),affordable=canAfford(p.resources,cost);
+    const active=p.construction?.buildingId===id;
+    const state=active?"En construcción":!cost?"Nivel máximo":occupied?"Cola ocupada":affordable?"Disponible":"Recursos insuficientes";
+    const stateLabel=node("span",state,"installation-state "+(active?"is-active":cost&&!occupied&&affordable?"is-ready":"is-blocked"));
+    body.append(node("h3",label),node("p",descriptions[id],"muted"),stateLabel);
+    if(cost){
+      const costs=node("div",undefined,"installation-cost");
+      for(const k of ["metal","cristal","hidrogeno"]){
+        const entry=node("span",undefined,"cost-item");
+        entry.append(image("resource-"+k,k),node("span",fmt(cost[k])));
+        if(Number(p.resources[k])<Number(cost[k]))entry.classList.add("cost-short");
+        costs.append(entry);
+      }
+      body.append(node("small","Coste de mejora","section-kicker"),costs);
+    }
+    body.append(actionButton("Mejorar",occupied||!affordable,()=>submitOrder({kind:"build",planetId:p.planetId,buildingId:id})));
+    card.append(artBox,body);installationGrid.append(card);
+  }
+  panel.append(installationGrid);
   panel.append(node("h2","Flotas y defensas"));
   if(p.manufacturing)panel.append(jobView(p.manufacturing,"Fabricación: "+(units[p.manufacturing.unitId]||p.manufacturing.unitId)+" × "+p.manufacturing.quantity));
   tiles(panel,Object.entries(units).map(([id,label])=>{

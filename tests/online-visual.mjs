@@ -12,6 +12,8 @@ try{
   assert.ok(await page.locator("#signin").isDisabled());
   assert.ok(await page.locator("#signup").isDisabled());
   await page.locator(".access-visual img").evaluate(img=>img.decode());
+  assert.equal(await page.locator(".showcase-grid figure").count(),4);
+  for(const img of await page.locator(".showcase-grid img").all())await img.evaluate(i=>i.decode());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-access-"+width+".png",fullPage:true});
   // Only test routes are intercepted. No external service or real credentials.
@@ -37,6 +39,9 @@ try{
   assert.equal(await page.getByLabel("Energía utilizada").evaluate(x=>x.value),60);
   assert.equal(await page.getByLabel("Energía utilizada").evaluate(x=>x.max),100);
   await page.locator(".world-head img").evaluate(img=>img.decode());
+  assert.equal(await page.locator(".installation-card").count(),6);
+  assert.equal(await page.locator(".installation-card .level-tag").first().innerText(),"Nivel 1");
+  for(const img of await page.locator(".installation-art img").all())await img.evaluate(i=>i.decode());
   for(const a of await page.locator(".command-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1);}
   await page.getByRole("link",{name:"Investigación",exact:true}).click();
   assert.equal(new URL(page.url()).hash,"#research-panel");
