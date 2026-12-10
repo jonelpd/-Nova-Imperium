@@ -13,13 +13,15 @@ try{
   assert.ok(await page.locator("#signup").isDisabled());
   await page.locator(".access-visual img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".showcase-grid figure").count(),4);
+  assert.equal(await page.locator(".galaxy-gallery figure").count(),5);
+  for(const img of await page.locator(".galaxy-gallery img").all())await img.evaluate(i=>i.decode());
   for(const img of await page.locator(".showcase-grid img").all())await img.evaluate(i=>i.decode());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-access-"+width+".png",fullPage:true});
   // Only test routes are intercepted. No external service or real credentials.
   await page.route("**/online/config.mjs",r=>r.fulfill({contentType:"text/javascript",body:'export default {enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};'}));
   const planet={planetId:"1",type:"Terrestre",homeworld:true,galaxy:1,system:1,orbit:3,resources:{metal:5000,cristal:2500,hidrogeno:1000},productionPerHour:{metal:120,cristal:80,hidrogeno:40},storageCapacity:100000,energy:{generated:100,demand:60},buildings:{metal:1,cristal:1,hidrogeno:1,solar:1},inventory:{}};
-  const responses={"/v1/universes":{universes:[{id:1,name:"Alpha"}]},"/v1/races":{races:[{id:"aster"}]},"/v1/me/empires":{empires:[{empire_id:id,name:"Imperio de prueba",race_id:"aster",universe_id:1}]},"/v1/catalog":{units:[],technologies:[]},"/v1/features":{pvp:false,conquest:false},["/v1/empires/"+id+"/state"]:{empire:{name:"Imperio de prueba",race_id:"aster",universe_id:1,server_time:new Date().toISOString(),planets:[planet],research:{}}}};
+  const responses={"/v1/universes":{universes:[{id:1,name:"Alpha"}]},"/v1/races":{races:[{id:"aster"}]},"/v1/me/empires":{empires:[{empire_id:id,name:"Imperio de prueba",race_id:"aster",universe_id:1}]},"/v1/catalog":{units:[],technologies:[]},"/v1/features":{pvp:false,conquest:false},"/v1/universes/1/sectors/1/1":{planets:[{planetId:"2",orbit:4,type:"Helado",status:"free",explored:false},{planetId:"1",orbit:3,type:"Terrestre",status:"own",explored:true}]},"/v1/universes/1/sectors/1/2":{planets:[]},["/v1/empires/"+id+"/state"]:{empire:{name:"Imperio de prueba",race_id:"aster",universe_id:1,server_time:new Date().toISOString(),planets:[planet],research:{}}}};
   const sent=[];
   await page.route(/https:\/\/(auth|api)\.example\.invalid\//,async r=>{
    const u=new URL(r.request().url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
@@ -46,7 +48,18 @@ try{
   await page.getByRole("link",{name:"Investigación",exact:true}).click();
   assert.equal(new URL(page.url()).hash,"#research-panel");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.getByRole("button",{name:"Mi sistema",exact:true}).click();
+  await page.locator(".sector-card").first().waitFor();
+  assert.equal(await page.locator(".sector-card").count(),2);
+  assert.equal(await page.locator(".orbit-tag").first().innerText(),"Órbita 3");
+  assert.equal(await page.locator(".ownership-own").count(),1);
+  assert.equal(await page.locator(".ownership-free").count(),1);
+  for(const img of await page.locator(".sector-art img").all())await img.evaluate(i=>i.decode());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-command-"+width+".png",fullPage:true});
+  await page.getByRole("button",{name:"Sistema siguiente"}).click();
+  await page.getByText("No hay planetas registrados en este sistema.",{exact:true}).waitFor();
+  assert.equal(await page.locator("#system").inputValue(),"2");
   await page.locator("#world").getByRole("button",{name:"Mejorar",exact:true}).first().click();
   await page.locator("#pending-order").waitFor();
   await page.waitForFunction(()=>!document.getElementById("retry-order").disabled);

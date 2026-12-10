@@ -20,7 +20,7 @@ function fmt(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleSt
 function tile(title,value,art,detail){const n=node("div",undefined,"tile");if(art)n.append(image(art,title));n.append(node("p",title),node("strong",value));if(detail)n.append(node("p",detail,"muted"));return n;}
 function meter(label,value,limit){const bar=node("meter");bar.min=0;bar.max=Math.max(1,Number(limit)||1);bar.value=Math.max(0,Math.min(bar.max,Number(value)||0));bar.setAttribute("aria-label",label);return bar;}
 function tiles(parent,items){const grid=node("div",undefined,"tiles");grid.append(...items);parent.append(grid);}
-function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;journalBlocked=false;show('pending-order',false);show("access",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
+function reset(){$("community-content").replaceChildren();sector=null;features={pvp:false,conquest:false};$("sector-results").replaceChildren();$("mission-form").replaceChildren();current=null;snapshot=null;catalog=null;pending=null;uncertain=false;journalBlocked=false;show('pending-order',false);show("access",true);show("galaxy-preview",true);show("lobby",false);show("command",false);show("logout",false);for(const id of ["empires","races","universe","world","research","operations","planet"])$(id).replaceChildren();$("empire-title").textContent="";$("empire-meta").textContent="";$("snapshot").textContent="";$("name").value="";}
 function lock(v){busy=v;document.querySelectorAll("button").forEach(b=>b.disabled=v||b.dataset.blocked==="true"||(!client&&["signin","signup"].includes(b.id))||(b.id==="signup"&&config.registrationEnabled===false));if(!v&&client){$("found-button").disabled=$("universe").options.length===0||!$("races").querySelector("input");}}
 async function perform(fn){if(busy||!client)return;lock(true);try{await fn();}catch(e){if(e.status===401||!client.active()&&$("access").hidden){client.clear();reset();status("Sesión finalizada. Inicia sesión de nuevo.");}else status(({400:"Datos no válidos.",401:"Credenciales incorrectas o sesión caducada.",403:"Acceso no autorizado. Comprueba la verificación del correo y tu invitación Alpha.",404:"Imperio o universo no disponible.",409:"Conflicto temporal o nombre ocupado. Actualiza e inténtalo de nuevo.",429:"Demasiadas solicitudes. Inténtalo más tarde.",503:"Servidor temporalmente no disponible."})[e.status]||"No se pudo completar la conexión. Comprueba el servicio.");}finally{lock(false);}}
 async function lobby(){
@@ -32,7 +32,7 @@ async function lobby(){
   const used=new Set(e.empires.map(x=>String(x.universe_id)));
   for(const entry of u.universes){if(used.has(String(entry.id)))continue;const op=node("option",entry.name);op.value=String(entry.id);$("universe").append(op);}
   for(const race of r.races){if(!Object.hasOwn(names,race.id))continue;const label=node("label",undefined,"race"),input=node("input");input.type="radio";input.name="race";input.value=race.id;input.required=true;label.append(input,image("race-"+race.id,names[race.id]),node("span",names[race.id]));$("races").append(label);}
-  show("access",false);show("lobby",true);show("command",false);show("logout",true);status("Sesión verificada por el servidor. Selecciona tu imperio o funda uno nuevo.");
+  show("access",false);show("galaxy-preview",false);show("lobby",true);show("command",false);show("logout",true);status("Sesión verificada por el servidor. Selecciona tu imperio o funda uno nuevo.");
 }
 function selectedPlanet(){return snapshot?.planets.find(p=>p.planetId===$("planet").value);}
 function costLabel(cost){return cost?["metal","cristal","hidrogeno"].map(k=>fmt(cost[k])+" "+k).join(" · "):"Nivel máximo";}
@@ -84,7 +84,7 @@ function renderWorld(){
   $("world").replaceChildren();if(!p)return;
   const panel=node("section",undefined,"panel world-panel"),head=node("div",undefined,"world-head");
   if(Object.hasOwn(planets,p.type))head.append(image("planet-"+planets[p.type],p.type));
-  const info=node("div",undefined,"world-telemetry");info.append(node("small","TELEMETRÍA ORBITAL"),node("h2",(p.homeworld?"Planeta natal · ":"Colonia · ")+p.type),node("p","Galaxia "+p.galaxy+" · Sistema "+p.system+" · Órbita "+p.orbit));head.append(info);panel.append(head);
+  const info=node("div",undefined,"world-telemetry");info.append(node("small","TELEMETRÍA ORBITAL"),node("h2",(p.homeworld?"Planeta natal · ":"Colonia · ")+p.type));const coords=node("div",undefined,"orbital-coordinates");for(const [label,value] of [["Galaxia",p.galaxy],["Sistema",p.system],["Órbita",p.orbit]]){const cell=node("div");cell.append(node("small",label),node("strong",fmt(value)));coords.append(cell);}info.append(coords,node("p",p.construction?"Construcción en curso":p.manufacturing?"Fabricación en curso":"Sin construcción ni fabricación activa","muted"));head.append(info);panel.append(head);
   const hud=node("div",undefined,"resource-hud");
   for(const k of ["metal","cristal","hidrogeno"]){const label=k[0].toUpperCase()+k.slice(1),card=tile(label,fmt(p.resources[k]),"resource-"+k,"+"+fmt(p.productionPerHour[k])+" / hora · Máx. "+fmt(p.storageCapacity));card.append(meter("Almacén de "+label,p.resources[k],p.storageCapacity));hud.append(card);}
   const power=tile("Energía",fmt(p.energy.generated-p.energy.demand),"resource-energia",fmt(p.energy.generated)+" generada / "+fmt(p.energy.demand)+" demandada");power.append(meter("Energía utilizada",p.energy.demand,p.energy.generated));hud.append(power);panel.append(hud);
@@ -142,7 +142,7 @@ async function openEmpire(id){
   renderWorld();
   renderOperations();
   renderSector();
-  show("access",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();status(journalBlocked?"Registro local de órdenes no disponible o inválido. Las nuevas órdenes están bloqueadas en esta pestaña.":pending?"Orden recuperada. Reintenta manualmente la misma orden para confirmar su resultado.":"Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
+  show("access",false);show("galaxy-preview",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();status(journalBlocked?"Registro local de órdenes no disponible o inválido. Las nuevas órdenes están bloqueadas en esta pestaña.":pending?"Orden recuperada. Reintenta manualmente la misma orden para confirmar su resultado.":"Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
 }
 const missionLabels={colonize:"Colonizar",spy:"Reconocer / espiar",transport:"Transportar",attack:"Atacar",conquer:"Conquistar",unload:"Descargar carga",unload_loot:"Descargar botín"};
 const phaseLabels={outbound:"En viaje",returning:"Regresando",holding:"En órbita, pendiente de descarga"};
@@ -159,10 +159,20 @@ async function loadSector(){
 function renderSector(){
  const root=$("sector-results");root.replaceChildren();$("mission-form").replaceChildren();
  if(!sector||!snapshot)return;
- root.append(node("h3","Galaxia "+sector.galaxy+" · Sistema "+sector.system));
- const grid=node("div",undefined,"tiles");
- for(const target of sector.planets){
-  const card=tile("Órbita "+target.orbit,target.type,Object.hasOwn(planets,target.type)?"planet-"+planets[target.type]:null,({own:"Propio",free:"Libre",occupied:"Ocupado"})[target.status]+" · "+(target.explored?"Explorado":"Sin reconocimiento"));
+ const overview=node("div",undefined,"sector-overview");
+ const summary=node("div",undefined,"sector-summary");
+ summary.append(node("small","CARTA DEL SISTEMA","section-kicker"),node("h3","Galaxia "+sector.galaxy+" · Sistema "+sector.system));
+ const counts=node("div",undefined,"sector-counts");
+ for(const [key,label] of [["own","Propios"],["free","Libres"],["occupied","Ocupados"]]){const cell=node("div");cell.append(node("strong",String(sector.planets.filter(p=>p.status===key).length)),node("small",label));counts.append(cell);}
+ summary.append(counts,node("p","Órbitas registradas: "+sector.planets.length+" · Esquema sin escala física","muted"));
+ overview.append(image("star-solar","Ilustración de una estrella"),summary);root.append(overview);
+ if(!sector.planets.length)root.append(node("p","No hay planetas registrados en este sistema.","muted"));
+ const grid=node("div",undefined,"tiles sector-grid");
+ for(const target of [...sector.planets].sort((a,b)=>a.orbit-b.orbit)){
+  const ownership=({own:"Propio",free:"Libre",occupied:"Ocupado"})[target.status]||"Sin clasificar";
+  const card=node("article",undefined,"tile sector-card");
+  const art=node("div",undefined,"sector-art");if(Object.hasOwn(planets,target.type))art.append(image("planet-"+planets[target.type],target.type));
+  art.append(node("span","Órbita "+target.orbit,"orbit-tag"));card.append(art,node("h3",target.type),node("span",ownership,"ownership ownership-"+(["own","free","occupied"].includes(target.status)?target.status:"unknown")),node("p",target.explored?"Explorado":"Sin reconocimiento","muted"));
   const origin=selectedPlanet(),t={...target,galaxy:sector.galaxy,system:sector.system};
   for(const kind of allowedMissions(origin,t,snapshot.research,features)){
    const b=node("button",missionLabels[kind]);b.type="button";b.disabled=busy;b.addEventListener("click",()=>prepareMission(kind,t));card.append(b);
@@ -233,6 +243,17 @@ for(const b of document.querySelectorAll("[data-community]"))b.addEventListener(
  catch(e){$("community-content").replaceChildren(node("p","No se pudo consultar la sección."));throw e;}
 }));
 $("sector-search").addEventListener("submit",e=>{e.preventDefault();perform(loadSector);});
+function navigateSector(direction){
+ if(!snapshot||busy)return;
+ const p=selectedPlanet();
+ let g=Number($("galaxy").value),s=Number($("system").value);
+ if(direction===0){if(!p)return;g=p.galaxy;s=p.system;}
+ else {if(!Number.isInteger(g)||g<1||g>5||!Number.isInteger(s)||s<1||s>1000){status("Coordenadas inválidas.");return;}s+=direction;if(s<1){if(g===1)return;s=1000;g--;}if(s>1000){if(g===5)return;s=1;g++;}}
+ $("galaxy").value=String(g);$("system").value=String(s);perform(loadSector);
+}
+$("sector-home").addEventListener("click",()=>navigateSector(0));
+$("sector-prev").addEventListener("click",()=>navigateSector(-1));
+$("sector-next").addEventListener("click",()=>navigateSector(1));
 $("login").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.login(email,password);await lobby();});});
 $("signup").addEventListener("click",()=>{if(config.registrationEnabled===false)return;if(!$("login").reportValidity())return;if($("password").value.length<12){status("La contraseña de registro debe tener al menos 12 caracteres.");return;}perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.signup(email,password);status("Si el registro está disponible, recibirás instrucciones de verificación. Confirma el correo y después inicia sesión.");});});
 $("logout").addEventListener("click",()=>perform(async()=>{await client.logout();reset();status("Sesión cerrada en este navegador.");}));
