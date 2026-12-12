@@ -68,8 +68,10 @@ La base privada se instaló desde el commit c547303 y le faltan 8 migraciones: `
 
   El plan gratuito no permite copias diarias.
 - **Comprobación de salud:** liveness HTTP `/health` en el puerto 8080 (margen inicial de 20 s, cada 30 s, 5 s de espera, 3 fallos). `/health` no consulta la base, así que una caída de la base no reinicia la API.
-- **Pendiente para abrir la alpha:**
-  - puerto 8080 de la API en Public, porque hoy está en Private;
-  - `NOVA_ALPHA_ALLOWED_USERS` con el UUID de cada jugador invitado;
-  - universo `open` y razas habilitadas;
-  - `online/config.mjs` con `enabled:true` y la URL pública de la API.
+- **Alpha por invitación abierta (12-12-2026, 15:05 UTC):**
+  - `NOVA_ALPHA_ALLOWED_USERS` viene del grupo de secretos `nova-alpha-access`, restringido a `nova-imperium-api`. Contiene una sola cuenta, la del propietario. Para invitar a alguien, añadir su UUID separado por comas en ese grupo y reiniciar la API.
+  - Se eliminó la variable antigua del servicio, que tenía otro UUID y prevalecía sobre el grupo.
+  - Universo `alpha-privada` en `open` y las 4 razas habilitadas, con el trabajo `nova-db-upgrade`. Las credenciales de administrador se vincularon solo durante la ejecución y se retiraron después.
+  - Puerto 8080 de la API en Public: https://p01--nova-imperium-api--86z47ffppxgs.code.run (`/health` responde 200 y `/v1/me/empires` sin sesión responde 401).
+  - `online/config.mjs` con `enabled:true`; el alta de cuentas sigue cerrada. Portal: https://jonelpd.github.io/-Nova-Imperium/online.html
+  - Para cerrar de nuevo, basta con cualquiera de estas acciones: puerto en Private, `enabled:false` o vaciar el grupo `nova-alpha-access` (la API rechaza a todo el mundo si la lista no tiene ningún UUID).
