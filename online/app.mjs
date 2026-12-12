@@ -1,6 +1,7 @@
 import {renderCommunity} from "./community-ui.mjs";
 import {allowedMissions,missionCountdown,raceRoles,MILITARY_ROLES,EXPEDITION_ROLES} from "./operations.mjs";
 import {nextRefreshDelay,liveNotices} from "./live.mjs?v=1";
+import {fleetFeed,fleetLine,FLEET_KINDS} from "./fleetmap.mjs?v=1";
 import {moonView,moonNames,jumpTargets,phalanxLines,drawMoon} from "./moons.mjs?v=1";
 import {tutorialView,tutorialNotices,rewardLabel,TUTORIAL_STEPS} from "./tutorial.mjs?v=1";
 import {EXPLORE_LEVELS,expeditionStory,expeditionArt,expeditionPhase,phaseProgress,PHASE_LABEL,flightLog,expeditionFuel,deepSpaceDistance} from "./expeditions.mjs?v=1";
@@ -173,13 +174,10 @@ function renderWorld(){
 function publishFleets(){
   if(!snapshot)return;
   const serverNow=Date.parse(snapshot.server_time)||Date.now(),offset=serverNow-Date.now();
-  const at=c=>c&&Number.isInteger(c.galaxy)&&Number.isInteger(c.system)?{g:c.galaxy,s:c.system,o:c.orbit}:null;
-  const fleets=[];
-  const add=(list,kind)=>{for(const m of list||[]){if(!m||m.phase==="done"||m.phase==="holding")continue;fleets.push({kind:typeof kind==="function"?kind(m):kind,phase:m.phase,from:at(m.origin),to:at(m.target),arrive:Date.parse(m.arrive_at),ret:Date.parse(m.return_at),ships:m.fleet?Object.values(m.fleet).reduce((a,b)=>a+(Number(b)||0),0):Number(m.ships)||0});}};
-  add(snapshot.attacks,m=>m.conquest?"conquer":"attack");add(snapshot.spy_missions,"spy");add(snapshot.colonizations,"colonize");add(snapshot.transports,"transport");add(snapshot.recycles,"recycle");
+  const {own,fleets}=fleetFeed(snapshot,Date.now());
   const incoming=(snapshot.incoming||[]).filter(m=>m&&m.arrive_at);
-  for(const m of incoming){const arrive=Date.parse(m.arrive_at);fleets.push({kind:"incoming",phase:"outbound",from:at(m.origin),to:at(m.target),arrive,ret:arrive+Math.max(60000,arrive-serverNow),ships:Number(m.ships)||0});}
-  document.body.dataset.fxFleets=JSON.stringify({offset,own:snapshot.planets.map(p=>({g:p.galaxy,s:p.system,o:p.orbit,home:!!p.homeworld})),fleets,incoming});
+  document.body.dataset.fxFleets=JSON.stringify({offset,own,fleets,incoming});
+  renderFleetList();
 }
 async function openEmpire(id,silent=false){
   if(!silent)$("community-content").replaceChildren(node("p","Selecciona una sección para consultar datos actuales."));
@@ -296,6 +294,40 @@ function renderOperations(){
  if(!snapshot.reports?.length)root.append(node("p","Sin informes."));
  updateMissionTimers();
 }
+// ---------------------------------------------------------------- Flotas en vuelo (Alpha 1.9)
+// Lista bajo el mapa galáctico: cada vuelo con su cuenta atrás; al pulsarlo, el mapa 3D lo enfoca.
+let fleetFocus=null;
+const FLEET_ICON={attack:"⚔",conquer:"♛",spy:"◉",transport:"⇄",colonize:"✦",recycle:"♻",expedition:"✧",incoming:"⚠",sighted:"◈"};
+function fleetClock(sec){const h=Math.floor(sec/3600),m=Math.floor(sec/60)%60,s=sec%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");}
+function renderFleetList(){
+ const box=$("fleet-list");if(!box)return;
+ let data;try{data=JSON.parse(document.body.dataset.fxFleets||"{}");}catch{data={};}
+ const now=Date.now()+(data.offset||0),fleets=(data.fleets||[]).filter(f=>fleetLine(f,now).pos.stage!=="done");
+ box.replaceChildren();box.hidden=!fleets.length;if(!fleets.length)return;
+ const head=node("div",undefined,"fleet-list-head");head.append(node("strong","Flotas en vuelo"),node("span",fleets.length+(fleets.length===1?" vuelo":" vuelos"),"fleet-count"));box.append(head);
+ const list=node("ol",undefined,"fleet-rows");
+ for(const f of fleets.sort((a,b)=>fleetLine(a,now).left-fleetLine(b,now).left)){
+  const l=fleetLine(f,now),li=node("li"),b=node("button",undefined,"fleet-row kind-"+f.kind+(f.own?"":" is-foreign")+(fleetFocus===f.id?" is-focused":""));
+  b.type="button";b.dataset.fleet=f.id;b.setAttribute("aria-pressed",String(fleetFocus===f.id));
+  const what=node("span",undefined,"fleet-what");what.append(node("span",FLEET_ICON[f.kind]||"•","fleet-icon"),node("span",l.name,"fleet-name"));
+  const where=node("span",l.stage+" "+l.where+(l.ships?" · "+fmt(l.ships)+" naves":""),"fleet-where");
+  const time=node("time",fleetClock(l.left),"fleet-eta");time.dataset.fleetEta=f.id;
+  b.append(what,where,time);b.title=l.route;
+  b.addEventListener("click",()=>{fleetFocus=f.id;window.dispatchEvent(new CustomEvent("nova:fleet-focus",{detail:{id:f.id}}));document.querySelector("#galactic-panel .fx-galaxy")?.scrollIntoView({behavior:"smooth",block:"center"});renderFleetList();});
+  li.append(b);list.append(li);
+ }
+ box.append(list);
+}
+function tickFleetList(){
+ const box=$("fleet-list");if(!box||box.hidden)return;
+ let data;try{data=JSON.parse(document.body.dataset.fxFleets||"{}");}catch{return;}
+ const now=Date.now()+(data.offset||0),byId=new Map((data.fleets||[]).map(f=>[f.id,f]));let gone=false;
+ for(const t of box.querySelectorAll("[data-fleet-eta]")){const f=byId.get(t.dataset.fleetEta);if(!f)continue;const l=fleetLine(f,now);if(l.pos.stage==="done"){gone=true;continue;}t.textContent=fleetClock(l.left);const w=t.previousElementSibling;if(w)w.textContent=l.stage+" "+l.where+(l.ships?" · "+fmt(l.ships)+" naves":"");}
+ if(gone)renderFleetList();
+}
+setInterval(tickFleetList,1000);
+window.addEventListener("nova:fleet-selected",e=>{fleetFocus=e.detail?.id||null;renderFleetList();});
+
 // ---------------------------------------------------------------- Lunas (Alpha 1.8)
 function moonCanvas(moon,size,cls){
  const c=document.createElement("canvas"),dpr=Math.min(2,window.devicePixelRatio||1);c.width=c.height=Math.round(size*dpr);c.className=cls;c.setAttribute("role","img");

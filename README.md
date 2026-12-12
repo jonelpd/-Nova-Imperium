@@ -4,6 +4,9 @@ Universal Space Strategy Game by NovaRise Games
 ## Expediciones al espacio profundo (Alpha 1.5)
 Flotas que exploran el vacío más allá de la posición 15 y vuelven con recursos, reliquias o naves abandonadas, o se topan con piratas, alienígenas o un agujero negro. Bitácora de vuelo en directo e informes ilustrados con relato por raza. Detalles en `docs/expediciones.md`.
 
+## Flotas en el mapa galáctico 3D (Alpha 1.9)
+Todas tus flotas, expediciones, amenazas y las flotas ajenas detectadas por el phalanx se mueven en tiempo real por la galaxia 3D, con fichas al pulsarlas y una lista de vuelos con cuenta atrás. Detalles en [docs/flotas-mapa.md](docs/flotas-mapa.md).
+
 ## Lunas (Alpha 1.8)
 Los grandes combates pueden crear lunas. Cada raza construye en ellas su base lunar, un sensor phalanx para espiar movimientos de flota y un salto cuántico para mover naves al instante entre lunas. Detalles en [docs/lunas.md](docs/lunas.md).
 

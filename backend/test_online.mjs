@@ -347,3 +347,34 @@ test("moons: view, jump targets, phalanx lines, notices and order shape",async()
  for(const r of ["aster","veyrathi","kharzul","nexari"])M.drawMoon(ctx,128,42,r,5);
  assert.ok(calls.includes("arc"));
 });
+test("fleet map: feed, timeline and list lines",async()=>{
+ const F=await import("../online/fleetmap.mjs");
+ const now=Date.parse("2026-12-12T10:00:00Z"),iso=ms=>new Date(now+ms).toISOString(),c=(g,s,o)=>({galaxy:g,system:s,orbit:o});
+ const snap={server_time:iso(0),
+  planets:[{planetId:"1",galaxy:1,system:2,orbit:3,homeworld:true},{planetId:"9",galaxy:2,system:5,orbit:1,homeworld:false}],
+  moons:[{planetId:"9"}],
+  attacks:[{mission_id:7,phase:"outbound",origin:c(1,2,3),target:c(1,40,4),arrive_at:iso(60000),return_at:iso(180000),fleet:{caza:10,fragata:2}},
+           {mission_id:8,phase:"done",origin:c(1,2,3),target:c(1,40,4),arrive_at:iso(-9e5),return_at:iso(-1e5),fleet:{caza:1}}],
+  expeditions:[{mission_id:3,phase:"outbound",origin:c(1,2,3),target:c(2,318,16),travel_seconds:100,arrive_at:iso(-20000),explore_until:iso(70000),return_at:iso(170000),fleet:{caza:12}}],
+  incoming:[{arrive_at:iso(300000),target_id:"1",ships:40,origin:c(1,310,2),target:c(1,2,3)}],
+  reports:[{id:5,created_at:iso(-60000),payload:{kind:"phalanx",galaxy:1,system:40,movements:[
+     {kind:"attack",empire:"Kael",phase:"outbound",eta:iso(840000),ships:212,origin:c(1,41,8),target:c(1,40,5)},
+     {kind:"transport",empire:"Vesta",phase:"returning",eta:iso(-5000),ships:3,origin:c(1,40,5),target:c(1,39,9)}]}},
+   {id:4,created_at:iso(-9e5),payload:{kind:"phalanx",galaxy:1,system:40,movements:[{kind:"spy",empire:"Old",phase:"outbound",eta:iso(9e6),ships:1,origin:c(1,1,1),target:c(1,40,1)}]}}]};
+ const {own,fleets}=F.fleetFeed(snap,now);
+ assert.deepEqual(own.map(o=>[o.g,o.s,o.home,o.moon]),[[1,2,true,false],[2,5,false,true]]);
+ assert.deepEqual(fleets.map(f=>f.kind).sort(),["attack","expedition","incoming","sighted"]);   // done y movimientos pasados fuera; solo el escaneo más reciente
+ const atk=fleets.find(f=>f.kind==="attack");
+ assert.equal(atk.ships,12);assert.equal(atk.depart,now-60000);                                   // ida simétrica a la vuelta
+ assert.deepEqual(F.fleetPosition(atk,now),{stage:"outbound",p:.5,left:60000});
+ assert.equal(F.fleetPosition(atk,now+120000).stage,"returning");
+ assert.equal(F.fleetPosition(atk,now+200000).stage,"done");
+ const exp=fleets.find(f=>f.kind==="expedition");
+ assert.equal(F.fleetPosition(exp,now).stage,"holding");                                          // explorando en el espacio profundo
+ const line=F.fleetLine(exp,now);assert.equal(line.stage,"explorando");assert.equal(line.where,"2:318:∞");assert.equal(line.left,70);
+ assert.equal(F.fleetPosition(exp,now+120000).stage,"returning");
+ const inc=fleets.find(f=>f.kind==="incoming");assert.equal(F.fleetPosition(inc,now+299000).stage,"outbound");assert.equal(F.fleetPosition(inc,now+301000).stage,"done");
+ const s=fleets.find(f=>f.kind==="sighted");assert.equal(s.who,"Kael");assert.equal(s.mission,"attack");
+ assert.match(F.fleetLine(s,now).name,/Ataque de Kael/);
+ assert.deepEqual(F.fleetFeed(null),{own:[],fleets:[]});
+});

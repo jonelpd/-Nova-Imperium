@@ -200,3 +200,8 @@ html.fx-prologue-open{overflow:hidden}
 .fx-prologue-btn:focus-visible{outline:2px solid #e8c581;outline-offset:3px}
 @media(max-width:600px){.fx-prologue-btn{right:58px;bottom:10px;width:40px;height:40px}}
 .fx-prologue-start[hidden]{display:none}
+/* Alpha 1.9 · ficha de la flota seleccionada en el mapa galáctico */
+.fx-fleet-card{margin-top:8px;display:grid;gap:2px;min-width:220px;max-width:300px;padding:8px 10px 10px;border:1px solid #5ee0ff;border-left-width:4px;border-radius:8px;background:#04101cdd;box-shadow:0 6px 20px #000a;pointer-events:none}
+.fx-fleet-card strong{font-size:13px!important;letter-spacing:.04em!important;text-transform:none!important;color:#fff!important}
+.fx-fleet-card span{font-size:12px;color:#cfe6f5}
+.fx-fleet-bar{display:block;height:3px;border-radius:2px;margin-top:5px;width:calc(var(--p,0)*100%);min-width:4px;box-shadow:0 0 8px currentColor}

@@ -1135,8 +1135,19 @@ void main(){
     { arms: 2, wind: 7.0, arm: [1, .72, .5], core: [1, .7, .45] },
     { arms: 5, wind: 3.6, arm: [.78, .55, 1], core: [.95, .7, 1] }
   ];
-  const MISSION_COL = { recycle: '#b8c6d4', attack: '#ff5a4a', conquer: '#ff2f6a', spy: '#c08cff', transport: '#6dffb0', colonize: '#ffd27a', incoming: '#ff3b30' };
-  const MISSION_NAME = { recycle: 'Reciclaje', attack: 'Ataque', conquer: 'Conquista', spy: 'Espionaje', transport: 'Transporte', colonize: 'Colonización', incoming: 'Flota hostil' };
+  const MISSION_COL = { recycle: '#b8c6d4', attack: '#ff5a4a', conquer: '#ff2f6a', spy: '#c08cff', transport: '#6dffb0', colonize: '#ffd27a', incoming: '#ff3b30', expedition: '#5ee0ff', sighted: '#ffb347' };
+  const MISSION_NAME = { recycle: 'Reciclaje', attack: 'Ataque', conquer: 'Conquista', spy: 'Espionaje', transport: 'Transporte', colonize: 'Colonización', incoming: 'Flota hostil', expedition: 'Expedición', sighted: 'Flota detectada' };
+  // Misma lógica que online/fleetmap.mjs › fleetPosition (este archivo no es un módulo).
+  function fleetPos(f, t) {
+    const hasRet = Number.isFinite(f.ret), depart = Number.isFinite(f.depart) ? f.depart : NaN;
+    if (Number.isFinite(depart) && t < f.arrive) return { stage: 'outbound', p: clamp((t - depart) / Math.max(1, f.arrive - depart), 0, 1), left: f.arrive - t };
+    const hold = Number.isFinite(f.hold) ? f.hold : f.arrive;
+    if (t < hold) return { stage: 'holding', p: 1, left: hold - t };
+    if (hasRet && t < f.ret) return { stage: 'returning', p: clamp((t - hold) / Math.max(1, f.ret - hold), 0, 1), left: f.ret - t };
+    return { stage: 'done', p: 1, left: 0 };
+  }
+  // Datos antiguos (demo local): {arrive, ret} sin salida → ida y vuelta simétricas.
+  const normFleet = f => f.depart !== undefined ? f : { ...f, depart: f.arrive - Math.max(1000, (f.ret - f.arrive) || 60000), hold: f.arrive };
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   const gauss = r => { let u = 0, v = 0; while (!u) u = r(); while (!v) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   // Posición determinista del sistema s (1..1000) de la galaxia g (1..5): recorre los brazos de dentro afuera.
@@ -1173,7 +1184,7 @@ gl_PointSize=clamp(aCol.w*uF/(z*170.),1.2,16.);vCol=aCol.rgb*tw;vA=clamp(1.6/z,.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     const ctx = ov.getContext('2d');
     const cam = { yaw: .6, pitch: .9, dist: 1.95, tyaw: .6, tpitch: .9, tdist: 1.95 };
-    let galaxy = 0, count = 0, W = 0, H = 0, F = 0, drag = null, hover = null, last = performance.now(), idle = 0;
+    let galaxy = 0, count = 0, W = 0, H = 0, F = 0, drag = null, hover = null, last = performance.now(), idle = 0, hits = [], selected = null, hoverFleet = null;
     function build(g) {
       galaxy = g; const st = GAL_STYLE[(g - 1) % 5], r = mulberry(g * 7919), N = 26000;
       const pos = new Float32Array(N * 3), col = new Float32Array(N * 4);
@@ -1210,12 +1221,23 @@ gl_PointSize=clamp(aCol.w*uF/(z*170.),1.2,16.);vCol=aCol.rgb*tw;vA=clamp(1.6/z,.
     ov.addEventListener('pointermove', e => {
       const r = ov.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
       if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.abs(dx) + Math.abs(dy)); cam.tyaw = drag.yaw + dx * .006; cam.tpitch = clamp(drag.pitch + dy * .005, .12, 1.45); kick(); return; }
-      hover = pickSystem(mx, my); ov.style.cursor = hover ? 'pointer' : 'grab';
-      if (hover) { tip.hidden = false; tip.textContent = GAL_NAMES[galaxy - 1] + ' · Sistema ' + hover.s + (hover.label ? ' · ' + hover.label : ''); tip.style.left = mx + 14 + 'px'; tip.style.top = my + 10 + 'px'; } else tip.hidden = true;
+      hoverFleet = pickFleet(mx, my); hover = hoverFleet ? null : pickSystem(mx, my); ov.style.cursor = hover || hoverFleet ? 'pointer' : 'grab';
+      if (hoverFleet) { const f = hoverFleet.f, k = f.kind === 'sighted' ? (MISSION_NAME[f.mission] || 'Flota') + ' de ' + (f.who || 'otro imperio') : MISSION_NAME[f.kind] || f.kind; tip.hidden = false; tip.textContent = k + ' · ' + [f.from.g, f.from.s, f.from.o === 16 ? '∞' : f.from.o].join(':') + ' → ' + [f.to.g, f.to.s, f.to.o === 16 ? '∞' : f.to.o].join(':') + (f.ships ? ' · ' + f.ships + ' naves' : '') + ' · pulsa para seguirla'; tip.style.left = mx + 14 + 'px'; tip.style.top = my + 10 + 'px'; }
+      else if (hover) { tip.hidden = false; tip.textContent = GAL_NAMES[galaxy - 1] + ' · Sistema ' + hover.s + (hover.label ? ' · ' + hover.label : ''); tip.style.left = mx + 14 + 'px'; tip.style.top = my + 10 + 'px'; } else tip.hidden = true;
       kick();
     });
-    ov.addEventListener('pointerup', e => { const d = drag; drag = null; if (d && d.moved < 5) { const r = ov.getBoundingClientRect(), h = pickSystem(e.clientX - r.left, e.clientY - r.top); if (h && cfg.onPick) cfg.onPick(galaxy, h.s); } });
-    ov.addEventListener('pointerleave', () => { hover = null; tip.hidden = true; });
+    ov.addEventListener('pointerup', e => { const d = drag; drag = null; if (d && d.moved < 5) { const r = ov.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, fl = pickFleet(mx, my);
+      if (fl) { select(selected === fl.id ? null : fl.id); return; }
+      const h = pickSystem(mx, my); if (h && cfg.onPick) cfg.onPick(galaxy, h.s); } });
+    function pickFleet(mx, my) { let best = null, bd = 196; for (const h of hits) { const d = (h.x - mx) ** 2 + (h.y - my) ** 2; if (d < bd) { bd = d; best = h; } } return best; }
+    function select(id, quiet) { selected = id; idle = 0; kick(); if (!quiet) window.dispatchEvent(new CustomEvent('nova:fleet-selected', { detail: { id } })); }
+    // La lista «Flotas en vuelo» del portal pide enfocar un vuelo: cambia a su galaxia y lo selecciona.
+    window.addEventListener('nova:fleet-focus', e => {
+      const id = e.detail && e.detail.id, st = cfg.state(), f = (st.fleets || []).find(x => x.id === id); if (!f) return;
+      const pos = fleetPos(normFleet(f), Date.now() + (st.offset || 0)), g = pos.stage === 'returning' ? (f.from.g) : (pos.stage === 'outbound' && pos.p < .5 ? f.from.g : f.to.g);
+      pinned = g; if (g !== galaxy) build(g); cam.tdist = Math.max(cam.tdist, 2.35); cam.tpitch = clamp(cam.tpitch, .75, 1.05); select(id, true);
+    });
+    ov.addEventListener('pointerleave', () => { hover = null; hoverFleet = null; tip.hidden = true; });
     ov.addEventListener('wheel', e => { e.preventDefault(); cam.tdist = clamp(cam.tdist * Math.exp(e.deltaY * .0012), 1.15, 4); idle = 0; kick(); }, { passive: false });
     function pickSystem(mx, my) {
       let best = null, bd = 196;
@@ -1250,31 +1272,61 @@ gl_PointSize=clamp(aCol.w*uF/(z*170.),1.2,16.);vCol=aCol.rgb*tw;vA=clamp(1.6/z,.
       for (const o of st.own || []) { if (o.g !== galaxy) continue; const q = project(systemPos(o.g, o.s)); if (!q.ok) continue;
         const pulse = 1 + .15 * Math.sin(t * 2.2 + o.s); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(q.x, q.y, 6 * pulse, 0, 7); ctx.stroke();
         ctx.fillStyle = '#fff3d0'; ctx.beginPath(); ctx.arc(q.x, q.y, 2.2, 0, 7); ctx.fill();
-        ctx.font = '600 11px system-ui'; ctx.fillStyle = '#ffe2a6'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText((o.home ? '★ ' : '') + o.g + ':' + o.s, q.x + 9, q.y - 7); ctx.shadowBlur = 0; }
+        ctx.font = '600 11px system-ui'; ctx.fillStyle = '#ffe2a6'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4; ctx.fillText((o.home ? '★ ' : '') + o.g + ':' + o.s + (o.moon ? ' ☾' : ''), q.x + 9, q.y - 7); ctx.shadowBlur = 0; }
       // flotas
-      const labels = [];
-      for (const f of st.fleets || []) {
-        if (!f.from || !f.to) continue;
-        const A = systemPos(f.from.g, f.from.s), B = systemPos(f.to.g, f.to.s);
+      const labels = []; hits = [];
+      const deep = (g, s, o) => { const P = systemPos(g, s); return o === 16 ? [P[0], P[1] + .045, P[2]] : P; };
+      // Extremo en otra galaxia: fuera del disco, en la dirección del sistema remoto.
+      const rim = P => { const r = Math.hypot(P[0], P[2]) || 1; return [P[0] / r * 1.3, .22, P[2] / r * 1.3]; };
+      for (const raw of st.fleets || []) {
+        if (!raw.from || !raw.to) continue;
+        const f = normFleet(raw), pos = fleetPos(f, nowMs);
+        const burstAt = pos.stage === 'done' ? (Number.isFinite(f.ret) ? f.ret : f.arrive) : (pos.stage !== 'outbound' && nowMs - f.arrive < 2500 ? f.arrive : NaN);
         const sameA = f.from.g === galaxy, sameB = f.to.g === galaxy; if (!sameA && !sameB) continue;
-        const dur = Math.max(1, (f.ret - f.arrive)) || 60000, outbound = f.phase !== 'returning' && nowMs < f.arrive;
-        let p = outbound ? 1 - (f.arrive - nowMs) / dur : 1 - (f.ret - nowMs) / dur; p = clamp(p, 0, 1);
-        const P0 = sameA ? A : [A[0] * 1.6, .2, A[2] * 1.6], P1 = sameB ? B : [B[0] * 1.6, .2, B[2] * 1.6];
-        const from = outbound ? P0 : P1, to = outbound ? P1 : P0;
+        const A = deep(f.from.g, f.from.s, f.from.o), B = deep(f.to.g, f.to.s, f.to.o);
+        const P0 = sameA ? A : rim(A), P1 = sameB ? B : rim(B);
+        const col = MISSION_COL[f.kind] || '#9fe8ff', hostile = f.kind === 'incoming', sel = selected === f.id;
+        // destello de llegada (2,5 s)
+        if (Number.isFinite(burstAt) && nowMs - burstAt >= 0 && nowMs - burstAt < 2500) {
+          const k = (nowMs - burstAt) / 2500, q = project(pos.stage === 'done' && Number.isFinite(f.ret) ? P0 : P1);
+          if (q.ok) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, 4 + k * 26, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(q.x, q.y, 2 + k * 12, 0, 7); ctx.stroke(); ctx.restore(); }
+        }
+        if (pos.stage === 'done') continue;
+        const back = pos.stage === 'returning', from = back ? P1 : P0, to = back ? P0 : P1;
         const len = Math.hypot(to[0] - from[0], to[2] - from[2]) + .05;
-        const at = u => [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u + Math.sin(Math.PI * u) * len * .22, from[2] + (to[2] - from[2]) * u];
-        const col = MISSION_COL[f.kind] || '#9fe8ff', hostile = f.kind === 'incoming';
-        ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = .35; ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t * 18; ctx.lineWidth = 1.2; ctx.beginPath();
-        for (let i = 0; i <= 40; i++) { const q = project(at(i / 40)); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); ctx.restore();
-        // estela recorrida
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath();
-        for (let i = 0; i <= 24; i++) { const u = Math.max(0, p - .18 + i / 24 * .18), q = project(at(u)); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }
-        ctx.globalAlpha = .8; ctx.stroke();
-        const h = project(at(p)), pr = (hostile ? 7 : 5) * (1 + .25 * Math.sin(t * (hostile ? 8 : 3)));
-        const gr = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, pr * 3); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = gr; ctx.globalAlpha = 1; ctx.fillRect(h.x - pr * 3, h.y - pr * 3, pr * 6, pr * 6);
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(h.x, h.y, 2, 0, 7); ctx.fill(); ctx.restore();
-        const left = Math.max(0, Math.round(((outbound ? f.arrive : f.ret) - nowMs) / 1000));
-        labels.push({ x: h.x, y: h.y, col, text: (MISSION_NAME[f.kind] || f.kind) + (outbound ? ' → ' : ' ↩ ') + clock(left) + (f.ships ? ' · ' + f.ships + ' naves' : '') });
+        const path = u => [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u + Math.sin(Math.PI * u) * len * .22, from[2] + (to[2] - from[2]) * u];
+        // ruta completa (discontinua)
+        ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = sel ? .7 : .3; ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t * 18; ctx.lineWidth = sel ? 1.8 : 1.1; ctx.beginPath();
+        for (let i = 0; i <= 40; i++) { const q = project(path(i / 40)); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); ctx.restore();
+        let h, ang = 0;
+        if (pos.stage === 'holding') {
+          // en destino: la flota orbita (expedición explorando, combate o descarga)
+          const c = project(P1), a = t * 1.6 + (strHash(f.id) % 628) / 100, rx = 13, ry = 6;
+          ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = .45; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, 7); ctx.stroke(); ctx.restore();
+          h = { x: c.x + Math.cos(a) * rx, y: c.y + Math.sin(a) * ry, ok: c.ok }; ang = a + Math.PI / 2;
+          if (f.kind === 'expedition') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g2 = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 22); g2.addColorStop(0, 'rgba(94,224,255,.25)'); g2.addColorStop(1, 'rgba(94,224,255,0)'); ctx.fillStyle = g2; ctx.fillRect(c.x - 22, c.y - 22, 44, 44); ctx.restore(); }
+        } else {
+          const p = pos.p; h = project(path(p)); const q1 = project(path(Math.min(1, p + .01))), q0 = project(path(Math.max(0, p - .01)));
+          ang = Math.atan2(q1.y - q0.y, q1.x - q0.x);
+          // estela de motores: partículas que se desvanecen detrás de la nave
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = col;
+          for (let i = 1; i <= 14; i++) { const u = p - i * .011; if (u < 0) break; const q = project(path(u)), j = Math.sin(t * 9 + i * 1.7) * 1.4; ctx.globalAlpha = (1 - i / 15) * .75; ctx.beginPath(); ctx.arc(q.x + j, q.y - j, Math.max(.6, 2.4 - i * .13), 0, 7); ctx.fill(); }
+          ctx.restore();
+        }
+        if (!h || !h.ok) continue;
+        // halo + nave orientada (tamaño según el número de naves)
+        const size = (hostile ? 7.5 : 6) * (1 + Math.min(.8, Math.log10(1 + (f.ships || 1)) * .22)) * (sel ? 1.25 : 1), pulse = 1 + .22 * Math.sin(t * (hostile ? 8 : 3));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const gr = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, size * 2.6 * pulse); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = hostile ? .9 : .6; ctx.fillStyle = gr; ctx.fillRect(h.x - size * 3, h.y - size * 3, size * 6, size * 6); ctx.restore();
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(ang); ctx.fillStyle = '#f4fbff'; ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(size, 0); ctx.lineTo(-size * .75, size * .62); ctx.lineTo(-size * .35, 0); ctx.lineTo(-size * .75, -size * .62); ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (f.ships > 9) { ctx.globalAlpha = .7; for (const [dx, dy] of [[-size * 1.4, size * .9], [-size * 1.4, -size * .9]]) { ctx.beginPath(); ctx.moveTo(dx + size * .5, dy); ctx.lineTo(dx - size * .3, dy + size * .3); ctx.lineTo(dx - size * .3, dy - size * .3); ctx.closePath(); ctx.fill(); } }
+        ctx.restore();
+        if (sel) { ctx.save(); ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = .9; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.lineDashOffset = t * 10; ctx.beginPath(); ctx.arc(h.x, h.y, size * 2.2, 0, 7); ctx.stroke(); ctx.restore(); }
+        hits.push({ id: f.id, x: h.x, y: h.y, f, pos });
+        const name = f.kind === 'sighted' ? (MISSION_NAME[f.mission] || 'Flota') + ' · ' + (f.who || '?') : (MISSION_NAME[f.kind] || f.kind);
+        const arrow = pos.stage === 'holding' ? (f.kind === 'expedition' ? ' ✧ explorando ' : ' ◎ en destino ') : pos.stage === 'returning' ? ' ↩ ' : ' → ';
+        labels.push({ x: h.x, y: h.y, col, text: name + arrow + clock(Math.max(0, Math.round(pos.left / 1000))) + (f.ships ? ' · ' + f.ships + ' naves' : '') });
         if (!sameA || !sameB) labels.push({ x: h.x, y: h.y + 14, col: '#9fb6c9', text: '↔ Galaxia ' + (sameA ? f.to.g : f.from.g) });
       }
       ctx.font = '600 11px system-ui'; ctx.lineJoin = 'round';
@@ -1288,12 +1340,24 @@ gl_PointSize=clamp(aCol.w*uF/(z*170.),1.2,16.);vCol=aCol.rgb*tw;vA=clamp(1.6/z,.
       }
       ctx.shadowBlur = 0;
       if (hover) { const q = project(systemPos(galaxy, hover.s)); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, 7); ctx.stroke(); }
-      const nFleets = (st.fleets || []).length, nHost = (st.fleets || []).filter(f => f.kind === 'incoming').length;
+      const live = (st.fleets || []).filter(f => fleetPos(normFleet(f), nowMs).stage !== 'done'), nFleets = live.length, nHost = live.filter(f => f.kind === 'incoming').length;
       hud.innerHTML = '';
       const h1 = document.createElement('strong'); h1.textContent = GAL_NAMES[galaxy - 1];
       const p1 = document.createElement('span'); p1.textContent = nFleets ? nFleets + (nFleets === 1 ? ' flota en vuelo' : ' flotas en vuelo') + (nHost ? ' · ' + nHost + ' hostil' + (nHost > 1 ? 'es' : '') : '') : 'Sin flotas en vuelo';
       if (nHost) p1.className = 'fx-hostile';
       hud.append(h1, p1);
+      const sf = selected && (st.fleets || []).find(x => x.id === selected);
+      if (sf) {
+        const f = normFleet(sf), pos = fleetPos(f, nowMs), card = document.createElement('div'); card.className = 'fx-fleet-card'; card.style.borderColor = MISSION_COL[f.kind] || '#9fe8ff';
+        const c = x => [x.g, x.s, x.o === 16 ? '∞' : x.o].join(':');
+        const title = f.kind === 'sighted' ? (MISSION_NAME[f.mission] || 'Flota') + ' de ' + (f.who || 'otro imperio') : (MISSION_NAME[f.kind] || f.kind);
+        const stage = { outbound: 'En camino', holding: f.kind === 'expedition' ? 'Explorando el espacio profundo' : 'En destino', returning: 'Regresando', done: 'Completada' }[pos.stage];
+        const t1 = document.createElement('strong'); t1.textContent = title;
+        const t2 = document.createElement('span'); t2.textContent = c(f.from) + ' → ' + c(f.to) + (f.ships ? ' · ' + f.ships + ' naves' : '');
+        const t3 = document.createElement('span'); t3.textContent = stage + ' · ' + clock(Math.max(0, Math.round(pos.left / 1000)));
+        const bar = document.createElement('i'); bar.className = 'fx-fleet-bar'; bar.style.setProperty('--p', String(pos.stage === 'holding' ? 1 : pos.p)); bar.style.background = MISSION_COL[f.kind] || '#9fe8ff';
+        card.append(t1, t2, t3, bar); hud.append(card);
+      } else if (selected) { selected = null; }
     }
     resize(); build(cfg.state().focus || 1);
     return { kick, wrap, cfg };
