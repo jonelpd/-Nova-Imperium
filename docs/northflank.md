@@ -88,3 +88,4 @@ Si el paso 2 falla, la transacción se revierte entera: la API actual sigue func
 ### Estado tras la actualización 2.0
 - 12-12-2026 18:55 UTC: `upgrade-2.0.sql` aplicada con el job `nova-db-upgrade` (commit e104486, SHA256 32201c68…607a verificado). Aviso final: 50.356 planetas, universo `alpha-privada=open`, 4 razas habilitadas.
 - Copia previa: `antes-alpha-2-0` (disco). Grupo temporal de credenciales `nova-db-admin-temp` eliminado tras la ejecución.
+- 12-12-2026 22:02 UTC: universo `alpha-privada` renombrado a «Nova Prime · Alpha abierta» (solo el nombre visible; el slug interno no cambia). Credenciales temporales eliminadas tras la ejecución.
