@@ -55,6 +55,9 @@ Estado actual: Alpha 0.7 es un prototipo local de un jugador; no existe todavía
 11. Auditoría y optimización: pendiente.
 12. Publicación e integración: index.html subido; activación de Pages y pruebas pendientes.
 
+## Alpha 0.9 · "Horizonte Vivo" (10 de diciembre de 2026)
+Capa visual inmersiva en `assets/fx/` (ver `docs/experiencia-visual.md`): planeta en tiempo real por WebGL, fondo espacial vivo, sistema solar iluminado, intro hiperespacial y sonido ambiental opcional. No cambia reglas, guardado ni backend.
+
 ## Próxima versión
 Mapa galáctico interactivo, economía por planeta, mejoras visuales y pruebas de guardado y colonización.
 

@@ -1,0 +1,202 @@
+/* Nova Imperium · capa visual inmersiva (Alpha 0.9). Solo presentación. */
+
+/* ---------- Fondo espacial vivo ---------- */
+.fx-space{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;display:block}
+html.fx-space-on{background:#02060d!important}
+html.fx-space-on body,html.fx-space-on body.reference-active{background:transparent!important}
+
+/* ---------- Grano fílmico y viñeta ---------- */
+.fx-grain{position:fixed;inset:-50%;width:200%;height:200%;pointer-events:none;z-index:60;opacity:.55;background-size:160px 160px;animation:fxGrain .9s steps(6) infinite}
+@keyframes fxGrain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-4%)}60%{transform:translate(-4%,-1%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
+.fx-vignette{position:fixed;inset:0;pointer-events:none;z-index:59;background:radial-gradient(ellipse 120% 95% at 50% 45%,transparent 62%,#01040acc 100%)}
+
+/* ---------- Planeta en tiempo real ---------- */
+.fx-planet{position:absolute;display:block;pointer-events:none;z-index:1}
+.fx-planet[data-mode="cockpit"]{left:32.59%;top:25.06%;width:34.7%;height:63.76%;clip-path:inset(0 0 16.4% 0)}
+.fx-planet[data-mode="panel"]{pointer-events:auto;cursor:grab;touch-action:pan-y;z-index:0}
+.fx-planet[data-mode="panel"]:active{cursor:grabbing}
+.planetHD .planetClass,.planetHD .planet-telemetry,.planetHD .holo-display{z-index:2}
+html.fx-on .planetHD{background:radial-gradient(ellipse at 70% 30%,#0b2a4433,transparent 60%),#01050c66}
+
+/* Anillos holográficos alrededor del planeta en la cabina */
+.fx-holo-ring{position:absolute;left:49.94%;top:56.92%;width:27.5%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;z-index:1;
+ background:conic-gradient(from 0deg,transparent 0 8%,#6ff3ff70 8% 8.6%,transparent 8.6% 31%,#ffd27a88 31% 32.2%,transparent 32.2% 57%,#6ff3ff55 57% 57.4%,transparent 57.4% 78%,#6ff3ff80 78% 80%,transparent 80%);
+ -webkit-mask:radial-gradient(circle,transparent 69.2%,#000 69.6%,#000 70.4%,transparent 70.8%);mask:radial-gradient(circle,transparent 69.2%,#000 69.6%,#000 70.4%,transparent 70.8%);
+ animation:fxSpin 70s linear infinite;filter:drop-shadow(0 0 4px #5ee6ff)}
+.fx-holo-ring--outer{width:30.5%;animation-duration:110s;animation-direction:reverse;opacity:.7;
+ background:repeating-conic-gradient(from 0deg,#7ce9ff66 0 .5deg,transparent .5deg 6deg);
+ -webkit-mask:radial-gradient(circle,transparent 69.6%,#000 69.8%,#000 70.2%,transparent 70.4%),conic-gradient(#000 0 22%,transparent 22% 50%,#000 50% 70%,transparent 70%);-webkit-mask-composite:source-in;
+ mask:radial-gradient(circle,transparent 69.6%,#000 69.8%,#000 70.2%,transparent 70.4%) intersect,conic-gradient(#000 0 22%,transparent 22% 50%,#000 50% 70%,transparent 70%)}
+@keyframes fxSpin{to{rotate:360deg}}
+
+/* Polvo flotante y reflejo de cristal en la cabina */
+.fx-cockpit-dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.fx-glass-sweep{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.fx-glass-sweep::before{content:"";position:absolute;top:-20%;bottom:-20%;left:-40%;width:22%;background:linear-gradient(100deg,transparent,#9fe8ff08 35%,#ffffff14 50%,#9fe8ff08 65%,transparent);transform:skewX(-18deg) translateX(0);animation:fxSweep 11s cubic-bezier(.45,.05,.3,1) infinite 2.5s}
+@keyframes fxSweep{0%{translate:0 0}38%,100%{translate:720% 0}}
+
+/* Indicadores de recursos: pulso de energía en las barras */
+.ref-gauge i,.resource-meter i{position:relative;overflow:hidden}
+.ref-gauge i::after,.resource-meter i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffff70 50%,transparent);width:40%;animation:fxGauge 3.6s ease-in-out infinite}
+@keyframes fxGauge{0%{translate:-120% 0}60%,100%{translate:320% 0}}
+.ref-resource b,.resourceText b{text-shadow:0 0 12px #ffc95c66,0 1px 3px #000}
+
+/* ---------- Sistema solar y órbitas ---------- */
+.fx-solar{border-radius:10px;box-shadow:0 0 0 1px #3d8db355,0 18px 50px #0009,inset 0 0 60px #000}
+html.fx-on .orb{position:relative;background:#010409;box-shadow:0 0 14px #5ac8fa44}
+.orb canvas.fx-orb{position:absolute;inset:-12%;width:124%;height:124%;pointer-events:none}
+
+/* Mapas: polvo estelar centelleante */
+.map{position:relative}
+.fx-map-dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.starNode .starDot{animation:fxStar 3.2s ease-in-out infinite}
+.starNode.owned .starDot{box-shadow:0 0 10px #ffd27a,0 0 24px #ffb84d99}
+.starNode.chosen .starDot{animation:fxChosen 1.8s ease-out infinite}
+@keyframes fxStar{50%{filter:brightness(1.5) drop-shadow(0 0 5px #9fe8ff)}}
+@keyframes fxChosen{0%{box-shadow:0 0 0 0 #ffd27acc}100%{box-shadow:0 0 0 16px #ffd27a00}}
+.galaxyNode img{transition:transform .6s cubic-bezier(.2,.8,.2,1),filter .6s}
+.galaxyNode:hover img{transform:scale(1.12) rotate(-6deg);filter:brightness(1.25) drop-shadow(0 0 14px #9fe8ff88)}
+
+/* ---------- Transiciones cinematográficas ---------- */
+#view.fx-enter>*{animation:fxEnter .7s cubic-bezier(.2,.75,.2,1) both}
+#view.fx-enter>*:nth-child(2){animation-delay:.06s}#view.fx-enter>*:nth-child(3){animation-delay:.12s}#view.fx-enter>*:nth-child(n+4){animation-delay:.18s}
+@keyframes fxEnter{from{opacity:0;transform:translateY(14px) scale(.985);filter:blur(6px) brightness(1.6)}to{opacity:1;transform:none;filter:none}}
+#view.fx-enter .grid>*{animation:fxCard .75s cubic-bezier(.2,.75,.2,1) both}
+#view.fx-enter .grid>*:nth-child(2){animation-delay:.05s}#view.fx-enter .grid>*:nth-child(3){animation-delay:.1s}#view.fx-enter .grid>*:nth-child(4){animation-delay:.15s}#view.fx-enter .grid>*:nth-child(5){animation-delay:.2s}#view.fx-enter .grid>*:nth-child(n+6){animation-delay:.25s}
+@keyframes fxCard{from{opacity:0;transform:translateY(22px) rotateX(8deg);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+
+/* ---------- Tarjetas con profundidad y brillo especular ---------- */
+.structure,#view .grid>.panel,.race{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;transform-style:preserve-3d;will-change:transform}
+.fx-tilting{transition:transform .08s linear,box-shadow .35s!important;box-shadow:0 22px 40px #000a,0 0 0 1px #6fe3ff55,0 0 28px #3cc7ff33!important;z-index:1}
+.structure,#view .grid>.panel{position:relative}
+.structure::after,#view .grid>.panel::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity .35s;background:radial-gradient(circle at var(--fx-mx,50%) var(--fx-my,0%),#bff4ff24,transparent 45%)}
+.fx-tilting::after{opacity:1}
+.structure img,.hdArt{transition:transform 6s cubic-bezier(.2,.7,.2,1),filter .6s}
+.structure:hover img{transform:scale(1.07);filter:saturate(1.2) contrast(1.05) brightness(1.08)}
+
+/* ---------- Intro hiperespacial ---------- */
+.fx-intro{position:fixed;inset:0;z-index:80;pointer-events:none;display:grid;place-content:center;text-align:center}
+.fx-intro-title{font:800 clamp(30px,7vw,92px)/1 system-ui,sans-serif;letter-spacing:.42em;margin-right:-.42em;color:#ffe3a8;text-shadow:0 0 30px #ffb94d99,0 0 80px #3fb8ff66;animation:fxTitle 2.6s cubic-bezier(.2,.7,.2,1) both}
+.fx-intro-sub{margin-top:18px;font:600 clamp(10px,1.2vw,14px) system-ui;letter-spacing:.6em;color:#8fe6ff;text-transform:uppercase;animation:fxSub 2.6s ease both}
+@keyframes fxTitle{0%{opacity:0;letter-spacing:1.4em;filter:blur(14px)}35%{opacity:1}70%{opacity:1;letter-spacing:.42em;filter:blur(0)}100%{opacity:1}}
+@keyframes fxSub{0%,25%{opacity:0}45%,80%{opacity:.9}100%{opacity:.6}}
+.fx-intro-out{animation:fxOut .9s ease forwards}
+@keyframes fxOut{to{opacity:0;transform:scale(1.15);filter:blur(10px)}}
+html.fx-intro-run body>*:not(.fx-space):not(.fx-intro):not(.fx-grain):not(.fx-vignette):not(script){opacity:0}
+html body>*{transition:opacity 1.1s ease}
+
+/* ---------- Botón de sonido ---------- */
+.fx-sound{position:fixed;right:16px;bottom:16px;z-index:70;width:44px;height:44px;padding:10px;border-radius:50%;border:1px solid #4aa9cf;background:radial-gradient(circle at 35% 30%,#16425ecc,#04111ccc);color:#8fe9ff;box-shadow:0 0 18px #2bbcff44,inset 0 0 10px #2bbcff33;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.fx-sound:hover{border-color:#ffd27a;color:#ffe2a6;box-shadow:0 0 22px #ffbe4d66}
+.fx-sound svg{width:22px;height:22px;fill:currentColor;stroke:currentColor;stroke-width:0}
+.fx-sound .fx-wave{fill:none;stroke-width:1.8;stroke-linecap:round;opacity:.25}
+.fx-sound[aria-pressed="true"] .fx-wave{opacity:1;animation:fxWave 1.6s ease-in-out infinite}
+@keyframes fxWave{50%{opacity:.45}}
+.fx-sound:focus-visible{outline:2px solid #fff2bd;outline-offset:3px}
+
+@media (prefers-reduced-motion:reduce){
+ .fx-grain,.fx-holo-ring,.fx-glass-sweep,.fx-cockpit-dust,.fx-map-dust{animation:none!important}
+ .fx-glass-sweep{display:none}
+ .fx-tilting{transform:none!important}
+}
+@media (max-width:849px){.fx-sound{right:10px;bottom:10px;width:40px;height:40px}}
+
+/* ================= Cliente online (Alpha 0.9.1) ================= */
+/* Planeta vivo en la telemetría orbital */
+.world-head .fx-planet{z-index:0}
+.world-head>.world-telemetry{position:relative;z-index:2;backdrop-filter:blur(3px)}
+html.fx-on .world-head{background:radial-gradient(ellipse at 25% 50%,#0b2a4430,transparent 60%),linear-gradient(90deg,#03132240,#071b2c99),url(../hd/bg-blue.webp) center/cover;min-height:360px}
+
+/* Planetas renderizados en las cartas del sistema */
+.sector-art.fx-live{background:radial-gradient(ellipse at 50% 55%,#10294277,#02060e 78%)}
+.sector-art.fx-live>img{visibility:hidden}
+.fx-sector-planet{position:absolute;left:50%;top:50%;width:86%;aspect-ratio:1;translate:-50% -50%;pointer-events:none;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.fx-sector-planet.fx-ringed{width:100%}
+.sector-card:hover .fx-sector-planet{transform:scale(1.08) rotate(-4deg)}
+.sector-art .orbit-tag{z-index:1}
+.sector-card.fx-flash{animation:fxFlash 1.6s ease-out}
+@keyframes fxFlash{0%{box-shadow:0 0 0 2px #ffd27a,0 0 40px #ffb84d99}100%{box-shadow:0 0 0 0 #ffd27a00,0 0 0 #0000}}
+
+/* Planetario del sistema: el banner se convierte en una escena viva */
+.sector-overview.fx-live{position:relative;overflow:hidden;min-height:360px;justify-content:flex-end;background:#02050c;isolation:isolate}
+.sector-overview.fx-live>img{display:none}
+.fx-orrery{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block}
+.sector-overview.fx-live .sector-summary{position:relative;z-index:1;flex:0 1 420px;padding:18px 20px;background:linear-gradient(110deg,#03101dd9,#061a2bb0);border-left:3px solid var(--fx-accent,#73d5ef);border-radius:6px;backdrop-filter:blur(4px);pointer-events:none}
+@media(max-width:700px){.sector-overview.fx-live{min-height:420px;justify-content:flex-end}.sector-overview.fx-live .sector-summary{flex:none;margin-top:auto}}
+
+/* ================= Identidad visual por raza ================= */
+body{--fx-accent:#73d5ef;--fx-accent-2:#ffd27a;--fx-glow:#2eaeff}
+body[data-race="aster"]{--fx-accent:#6fc8ff;--fx-accent-2:#ffd27a;--fx-glow:#2e9bff}
+body[data-race="veyrathi"]{--fx-accent:#9ef3ff;--fx-accent-2:#e6c8ff;--fx-glow:#8be9ff}
+body[data-race="kharzul"]{--fx-accent:#ff7a4d;--fx-accent-2:#c9ff6a;--fx-glow:#ff5a2a}
+body[data-race="nexari"]{--fx-accent:#7dffcf;--fx-accent-2:#d8e3ec;--fx-glow:#29ffb0}
+body[data-race] #command .panel{border-color:color-mix(in srgb,var(--fx-accent) 45%,#1b2a3c);box-shadow:0 0 0 1px #0006,0 18px 40px #0007,inset 0 1px 0 color-mix(in srgb,var(--fx-accent) 25%,transparent)}
+body[data-race] #command .section-kicker,body[data-race] .world-telemetry small{color:var(--fx-accent)}
+body[data-race] #command h2{color:color-mix(in srgb,var(--fx-accent) 55%,#ffffff)}
+body[data-race] #empire-title,body[data-race] .world-telemetry h2{color:var(--fx-accent-2);text-shadow:0 0 22px color-mix(in srgb,var(--fx-glow) 45%,transparent)}
+body[data-race] .world-telemetry{border-left-color:var(--fx-accent)}
+body[data-race] #command button:not(:disabled):hover{border-color:var(--fx-accent);box-shadow:0 0 16px color-mix(in srgb,var(--fx-glow) 40%,transparent)}
+body[data-race] .world-head{border-color:color-mix(in srgb,var(--fx-accent) 55%,#123)}
+body[data-race="veyrathi"] #command .panel{background:linear-gradient(160deg,#101d33ee,#0b1428ee 60%,#1a1433ee)}
+body[data-race="kharzul"] #command .panel{background:linear-gradient(160deg,#1d1414ee,#0f0d10ee 60%,#16120cee);border-radius:18px 6px 18px 6px}
+body[data-race="nexari"] #command .panel{background:linear-gradient(160deg,#0a1a1aee,#071214ee);border-radius:2px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+body[data-race="nexari"] #command h2{letter-spacing:.06em;text-transform:uppercase;font-size:1.05em}
+@media(max-width:700px){html.fx-on .world-head{padding-top:44px}.sector-overview.fx-live{min-height:520px}}
+
+/* Capa orbital: estación, espejos solares, defensas y satélites */
+.fx-orbital{position:absolute;display:block;pointer-events:none;z-index:1}
+.fx-orbital[data-mode="cockpit"]{left:32.59%;top:25.06%;width:34.7%;height:63.76%;clip-path:inset(0 0 16.4% 0)}
+.world-head .fx-orbital{z-index:1}
+
+/* ================= Mapa galáctico 3D y flotas (Alpha 0.9.3) ================= */
+.fx-galaxy-host{margin:12px 0 16px}
+.fx-galaxy-host>h3{margin:0 0 10px}
+.fx-galaxy{position:relative;height:clamp(320px,52vh,560px);border:1px solid color-mix(in srgb,var(--fx-accent,#73d5ef) 45%,#123);border-radius:12px;overflow:hidden;background:#010309;box-shadow:inset 0 0 80px #000,0 18px 40px #0008;touch-action:none}
+.fx-galaxy canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fx-galaxy-ov{cursor:grab}
+.fx-galaxy-ov:active{cursor:grabbing}
+.fx-galaxy-hud{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:3px;pointer-events:none;text-shadow:0 1px 4px #000}
+.fx-galaxy-hud strong{font-size:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--fx-accent-2,#ffd27a)}
+.fx-galaxy-hud span{font-size:12px;color:#bfe9ff}
+.fx-galaxy-hud .fx-hostile{color:#ff6b5e;font-weight:700;animation:fxBlink 1s steps(2) infinite}
+@keyframes fxBlink{50%{opacity:.35}}
+.fx-galaxy-tip{position:absolute;pointer-events:none;padding:4px 8px;border-radius:4px;background:#04111dd9;border:1px solid #4aa9cf;font-size:12px;color:#e3f6ff;white-space:nowrap}
+.fx-galaxy-tabs{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 20px)}
+.fx-galaxy-tabs button{padding:5px 9px;font-size:11px;min-height:0;border-radius:999px;background:#04111dcc;border:1px solid #2f6f8d;color:#bfe9ff;font-weight:600}
+.fx-galaxy-tabs button[aria-pressed="true"]{border-color:var(--fx-accent-2,#ffd27a);color:var(--fx-accent-2,#ffd27a);box-shadow:0 0 12px #ffbe4d44}
+/* Alerta roja */
+.fx-alert{position:fixed;top:0;left:0;right:0;z-index:75;padding:10px 70px 10px 16px;background:linear-gradient(90deg,#4a0606f2,#7a0c0ce6,#4a0606f2);border-bottom:1px solid #ff5a4a;color:#ffe3df;font:700 14px system-ui;letter-spacing:.02em;text-align:center;box-shadow:0 6px 30px #ff1e0066;animation:fxAlertBar 1.2s ease-in-out infinite alternate}
+@keyframes fxAlertBar{to{background:linear-gradient(90deg,#5c0808f2,#9b1010e6,#5c0808f2)}}
+html.fx-red-alert .fx-vignette{background:radial-gradient(ellipse 120% 95% at 50% 45%,transparent 55%,#5a0000aa 100%);animation:fxRedPulse 1.4s ease-in-out infinite}
+@keyframes fxRedPulse{50%{opacity:.55}}
+@media(max-width:600px){.fx-galaxy-tabs button{font-size:10px;padding:4px 7px}.fx-alert{font-size:12px;padding-right:56px}}
+.debris-tag{margin:4px 0;font-size:11px;color:#d7e2ec;background:#1a2632;border:1px dashed #7d93a8;border-radius:4px;padding:3px 6px;display:inline-block}
+.sector-art.fx-has-debris::after{content:"ESCOMBROS";position:absolute;right:7px;bottom:7px;font:700 9px system-ui;letter-spacing:.12em;color:#ffd9a6;background:#2a1a0cd9;border:1px solid #c98a4a;border-radius:3px;padding:3px 5px}
+
+/* ================= Naves e instalaciones por raza (Alpha 0.9.5) ================= */
+.tile .fx-unit-art{display:block;width:100%;aspect-ratio:16/9;height:auto;border-radius:6px;margin-bottom:6px;background:#01040a}
+/* Gradación provisional del arte de instalaciones hasta disponer de ilustraciones propias de cada raza */
+body[data-race="veyrathi"] .installation-art img:not(.race-art){filter:hue-rotate(185deg) saturate(.7) brightness(1.15) contrast(1.05)}
+body[data-race="kharzul"] .installation-art img:not(.race-art){filter:sepia(.55) hue-rotate(-25deg) saturate(1.6) brightness(.85) contrast(1.15)}
+body[data-race="nexari"] .installation-art img:not(.race-art){filter:hue-rotate(95deg) saturate(.85) contrast(1.1)}
+/* Escalones militares (Alpha 1.1.0) */
+.unit-group-title{margin:18px 0 8px;color:var(--fx-accent,#73d5ef);letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+.tier-tag{display:inline-block;margin-bottom:6px;padding:2px 7px;border-radius:999px;font:700 10px system-ui;letter-spacing:.1em;color:#0a1420;background:var(--fx-accent-2,#ffd27a)}
+
+/* Prólogo cinematográfico (Alpha 1.4) */
+html.fx-prologue-open{overflow:hidden}
+.fx-prologue{position:fixed;inset:0;z-index:20000;background:#000;display:grid;place-items:center;animation:fx-prologue-in .6s ease-out}
+.fx-prologue.fx-prologue-out{opacity:0;transition:opacity .7s}
+@keyframes fx-prologue-in{from{opacity:0}}
+.fx-prologue-video{width:100%;height:100%;object-fit:contain;background:#000}
+.fx-prologue-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at center,#0008,#000c 75%);text-align:center;padding:20px;color:#e3edf8}
+.fx-prologue-start small{letter-spacing:4px;color:#7eddf4;font:600 12px system-ui,sans-serif}
+.fx-prologue-start h2{margin:0;font:600 clamp(26px,4.5vw,52px) Georgia,'Times New Roman',serif;letter-spacing:3px;color:#f0d296;text-shadow:0 0 24px #e8c58155}
+.fx-prologue-play{font:700 18px system-ui,sans-serif;min-height:52px;padding:0 28px;border-radius:10px;cursor:pointer;color:#1b1305;background:linear-gradient(#f3d79c,#c9a25b);border:1px solid #e8c581;box-shadow:0 0 30px #e8c58144}
+.fx-prologue-skip{position:absolute;right:18px;bottom:18px;font:600 14px system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;cursor:pointer;color:#e3edf8;background:#0b1524cc;border:1px solid #3d6f8e}
+.fx-prologue button:focus-visible{outline:2px solid #b9e5ff;outline-offset:3px}
+.fx-prologue-playing .fx-prologue-skip{opacity:.55}.fx-prologue-playing .fx-prologue-skip:hover,.fx-prologue-playing .fx-prologue-skip:focus-visible{opacity:1}
+.fx-prologue-btn{position:fixed;right:68px;bottom:16px;z-index:70;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid #c9a25b;background:radial-gradient(circle at 35% 30%,#4a3a1ccc,#140e04cc);box-shadow:0 0 18px #e8c58133;cursor:pointer;font-size:18px;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.fx-prologue-btn:focus-visible{outline:2px solid #e8c581;outline-offset:3px}
+@media(max-width:600px){.fx-prologue-btn{right:58px;bottom:10px;width:40px;height:40px}}
+.fx-prologue-start[hidden]{display:none}
