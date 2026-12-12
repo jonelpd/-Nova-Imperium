@@ -81,12 +81,36 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/diplomacy.sql
       - name: Install audit chronology guards
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/audit-hardening.sql
+      - name: Install fleet view (incoming attacks for defenders)
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/fleet-view.sql
+      - name: Install debris fields and recyclers
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/debris.sql
+      - name: Install racial ships and installations
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/races-units.sql
+      - name: Install racial military tiers (10 ships, 8 defenses)
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/races-tiers.sql
+      - name: Install research levels and racial economy
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/research-levels.sql
+      - name: Install deep-space expeditions
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/expeditions.sql
+      - name: Install first-hour tutorial
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/tutorial.sql
+      - name: Install moons
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f backend/moons.sql
       - name: Verify onboarding API, construction and simultaneous empire creation
         run: python3 backend/test_onboarding.py
       - name: Verify autonomous event worker, rollback and restart
         run: python3 backend/test_worker.py
       - name: Verify research and technology effects
         run: python3 backend/test_research.py
+      - name: Verify research levels, fleet speed and racial economy
+        run: python3 backend/test_research_levels.py
+      - name: Verify deep-space expeditions
+        run: python3 backend/test_expeditions.py
+      - name: Verify first-hour tutorial
+        run: python3 backend/test_tutorial.py
+      - name: Verify moons, phalanx and quantum jump
+        run: python3 backend/test_moons.py
       - name: Verify manufacture and inventory
         run: python3 backend/test_shipyard.py
       - name: Verify transport chronology, overflow and retries
@@ -99,6 +123,12 @@ jobs:
         run: python3 backend/test_combat.py
       - name: Verify bilateral battles, protection, reservation and return
         run: python3 backend/test_attacks.py
+      - name: Validate fleet view coordinates and incoming fleets
+        run: python3 backend/test_fleet_view.py
+      - name: Validate debris fields and recycling
+        run: python3 backend/test_debris.py
+      - name: Validate racial catalogs, mechanics and balance
+        run: python3 backend/test_races.py
       - name: Verify loot allocation, conservation, overflow and retries
         run: python3 backend/test_loot.py
       - name: Verify colony transfer, protection and pending operations

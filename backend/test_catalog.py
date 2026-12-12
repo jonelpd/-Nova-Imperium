@@ -6,7 +6,8 @@ class CatalogTest(unittest.TestCase):
         status,data=request("GET","/v1/catalog","alice")
         self.assertEqual(status,200,data)
         self.assertEqual(len(data["technologies"]),11)
-        self.assertEqual(len(data["units"]),7)
+        self.assertEqual(len(data["units"]),88)
+        self.assertEqual(next(x for x in data["units"] if x["unit_id"]=="reciclador")["prerequisites"],["propulsion","ingenieria"])
         self.assertEqual(next(x for x in data["units"] if x["unit_id"]=="fragata")["prerequisites"],["armamento","blindaje"])
 if __name__=="__main__":
     unittest.main(verbosity=2)

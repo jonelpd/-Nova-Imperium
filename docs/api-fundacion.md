@@ -51,3 +51,9 @@ GET /v1/features autenticado indica pvp/conquest según configuración del servi
 
 ## Alpha 1.0.4
 GET /v1/features añade market, alliance y diplomacy. Cliente consume rutas ya existentes de mercado, alianzas, diplomacia y rankings; consulta bajo demanda, invalida vistas tras órdenes, confirma operaciones sensibles. Reintento por UUID durante sesión. No hay paginación ni chat. Banderas de UI no sustituyen autorización del servidor. Portal deshabilitado hasta infraestructura y auditoría.
+
+## Alpha 1.0.7 · Vista de flotas
+`GET /v1/empires/{id}/state` añade:
+- En `attacks`, `spy_missions`, `colonizations` y `transports`: `origin` y `target` con `{galaxy, system, orbit}`.
+- `incoming`: ataques en vuelo contra planetas del imperio (`phase='outbound'`), con `arrive_at`, `target_id`, `origin`, `target`, `ships` (total) y `conquest`. No incluye identidad del atacante, composición de flota ni identificadores de misión.
+Requiere `backend/fleet-view.sql` (política RLS `attacks_defender_view`, solo lectura de filas en vuelo dirigidas al imperio). Prueba: `backend/test_fleet_view.py`.

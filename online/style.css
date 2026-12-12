@@ -39,3 +39,134 @@ header nav{justify-content:flex-end;gap:8px}header nav a{font-size:13px;padding:
 .sector-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.sector-card{background:linear-gradient(150deg,#10283a,#081521);min-width:0}.sector-art{position:relative;display:grid;place-items:center;aspect-ratio:1.35;background:radial-gradient(ellipse,#163b5a,#050d1c 75%);border-radius:8px;overflow:hidden}.sector-art img{width:72%;max-height:none;aspect-ratio:1;object-fit:cover;border-radius:50%;filter:drop-shadow(0 0 12px #80cfff44)}.orbit-tag{position:absolute;top:7px;left:7px;background:#08121bea;border:1px solid #547690;border-radius:4px;padding:4px 7px;font-size:11px;color:#e3edf8}.sector-card h3{font-size:16px;margin:9px 0}.sector-card p{font-size:12px}.ownership{display:inline-block;font-size:12px;border:1px solid currentColor;border-radius:4px;padding:4px 7px;color:#c5d0dc}.ownership-own{color:#8fdfb7}.ownership-free{color:#8be8ff}.ownership-occupied{color:#f1d196}.sector-card button{min-height:44px;font-size:12px}
 @media(max-width:850px){.galaxy-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.sector-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:500px){.galaxy-gallery,.sector-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sector-overview{flex-direction:column;align-items:stretch}.sector-overview>img{width:120px;align-self:center}.sector-counts>div,.orbital-coordinates>div{padding:7px}.sector-navigation button{flex:1;padding:8px;font-size:11px}.sector-card{padding:8px}.sector-card h3{font-size:14px}.sector-card p,.ownership{font-size:11px}.sector-card button{padding:8px}.galaxy-gallery figcaption{font-size:11px;padding:7px}}
+
+/* Alpha 1.3: investigación por niveles */
+.tech-effect{font-size:12px;color:#cfe3f2;line-height:1.45}.tile meter.tech-level{display:block;width:100%;height:8px;margin:6px 0;accent-color:#e8c581}.tile meter.tech-level::-webkit-meter-optimum-value{background:linear-gradient(90deg,#c9a25b,#f3d79c)}.tech-blocked{color:#ffb1a3}.race-economy{font-size:12px;color:#f1d196;margin:8px 0 0}
+
+/* Alpha 1.5 · Expediciones al espacio profundo */
+.expedition-hub{border:1px solid #3a6f8f;border-radius:12px;padding:16px;margin:0 0 18px;background:radial-gradient(ellipse at 85% 0%,#1d3d5c66,transparent 60%),linear-gradient(160deg,#0b1d2ecc,#050d17e6);box-shadow:inset 0 0 40px #0008}
+.expedition-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.expedition-head h3{margin:0;color:#f0d296;letter-spacing:1px}
+.expedition-slots{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8fe9ff;border:1px solid #2f6d8c;border-radius:20px;padding:4px 10px}
+.expedition-form{display:grid;gap:12px;margin-top:12px}
+.expedition-coords{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.expedition-field{display:grid;gap:4px;font-size:12px;color:#9fc3db}.expedition-field input{width:96px}
+.explore-levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;border:0;padding:0;margin:0}
+.explore-levels legend{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9fc3db;margin-bottom:6px}
+.explore-level{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;border:1px solid #2c4d66;border-radius:10px;padding:10px;cursor:pointer;background:#08182699}
+.explore-level span{grid-column:2;font-size:12px;color:#a9bccc}
+.explore-level:has(input:checked){border-color:#e8c581;background:#2a210f99;box-shadow:0 0 16px #e8c58133}
+.expedition-fleet{display:grid;gap:6px}
+.expedition-ship{display:grid;grid-template-columns:56px minmax(0,1fr) auto 84px auto;gap:8px;align-items:center;border:1px solid #1f3b52;border-radius:8px;padding:6px;background:#06121d99}
+.expedition-ship img,.expedition-ship-blank{width:56px;height:32px;object-fit:cover;border-radius:5px;background:#0b1a28}
+.expedition-ship-name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.expedition-ship input{width:84px}
+.expedition-estimate{color:#f1d196;font-size:13px;margin:0}
+.expedition-launch{justify-self:start;font-weight:750;min-height:46px;padding:0 22px;color:#1b1305;background:linear-gradient(#f3d79c,#c9a25b);border:1px solid #e8c581;border-radius:9px}
+.expedition-live{border:1px solid #2f6d8c;border-radius:10px;padding:12px;margin:10px 0;background:#04101bcc}
+.expedition-live header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.expedition-phase{color:#8fe9ff;letter-spacing:1px}
+.expedition-live[data-phase="exploring"] .expedition-phase{color:#f1d196}
+.expedition-track{position:relative;height:24px;margin:10px 0;border-radius:12px;background:linear-gradient(90deg,#143a55 0 42%,#3d2f12 42% 58%,#143a55 58%);overflow:hidden}
+.expedition-track::before,.expedition-track::after{content:"";position:absolute;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#7ec9ff;box-shadow:0 0 8px #7ec9ff}
+.expedition-track::before{left:4px}.expedition-track::after{left:calc(50% - 5px);background:#e8c581;box-shadow:0 0 12px #e8c581}
+.expedition-track span{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:radial-gradient(circle,#fff,#8fe9ff 45%,#8fe9ff00 70%);box-shadow:0 0 14px #8fe9ff;transition:left 1s linear}
+.expedition-live[data-phase="exploring"] .expedition-track span{animation:exp-scan 1.6s ease-in-out infinite}
+@keyframes exp-scan{50%{box-shadow:0 0 26px 6px #e8c581aa}}
+.expedition-eta{font-variant-numeric:tabular-nums;color:#cfe3f2;margin:4px 0}
+.expedition-fleet-line{font-size:13px;color:#a9bccc;margin:4px 0}
+.expedition-log{list-style:none;margin:8px 0 0;padding:8px 10px;max-height:170px;overflow:auto;border-left:2px solid #2f6d8c;font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#bfe9ff;background:#020a12aa}
+.expedition-log li{margin:3px 0}.expedition-log time{color:#6aa5c4}
+.expedition-log li.is-new{animation:exp-type .9s steps(30,end)}
+@keyframes exp-type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.expedition-report{border:1px solid #3a6f8f;border-radius:12px;overflow:hidden;margin:12px 0;background:linear-gradient(170deg,#0c2133,#060f19)}
+.expedition-report.tone-great{border-color:#e8c581;box-shadow:0 0 24px #e8c58133}.expedition-report.tone-danger{border-color:#d0675a}.expedition-report.tone-lost{border-color:#6b4e8f}
+.expedition-banner{position:relative;aspect-ratio:21/8;max-height:240px;width:100%;overflow:hidden}
+.expedition-banner img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.1)}
+.expedition-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#060f19f2)}
+.expedition-banner h4{position:absolute;left:16px;bottom:10px;z-index:1;margin:0;font:600 clamp(20px,3vw,30px) Georgia,'Times New Roman',serif;color:#f0d296;text-shadow:0 2px 10px #000}
+.expedition-report.tone-danger .expedition-banner h4{color:#ffb1a3}.expedition-report.tone-lost .expedition-banner h4{color:#d6c2ff}
+.expedition-report>p,.expedition-report>div,.expedition-report>button,.expedition-report>time{margin-left:16px;margin-right:16px}
+.expedition-meta{font-size:12px;letter-spacing:1px;color:#8fb6cf;text-transform:uppercase}
+.expedition-opening{font-style:italic;color:#cfe3f2;margin-bottom:4px}
+.expedition-text{font-size:15px;line-height:1.6;color:#e3edf8}
+.expedition-gain{color:#9ff0c2;font-weight:650}.expedition-warn{color:#ffb1a3}
+.expedition-found{display:flex;gap:10px;flex-wrap:wrap}.expedition-found figure{margin:0;width:120px}.expedition-found img{width:120px;height:68px;object-fit:cover;border-radius:6px;border:1px solid #2c4a62}.expedition-found figcaption{font-size:12px;color:#9ff0c2}
+.expedition-report>time{display:block;margin-bottom:12px;font-size:12px;color:#7f98ad}
+.expedition-report>button{margin-bottom:10px}
+.expedition-return{border:1px solid #2c4d66;border-radius:10px;padding:10px 12px;margin:8px 0;background:#06121dcc}.expedition-return time{font-size:12px;color:#7f98ad}
+@media(max-width:600px){.expedition-ship{grid-template-columns:44px minmax(0,1fr) 72px;}.expedition-ship img,.expedition-ship-blank{width:44px;height:26px}.expedition-ship>.muted,.expedition-ship>button{display:none}.expedition-ship input{width:72px}}
+@media(prefers-reduced-motion:reduce){.expedition-track span,.expedition-log li.is-new{animation:none;transition:none}}
+
+/* Alpha 1.6 · Portal en vivo */
+.live-toggle{border-color:#2f8f6a!important;color:#9ff0c2!important}
+.live-toggle[aria-pressed="false"]{border-color:#5d6b78!important;color:#a9b4bf!important}
+.live-toggle[aria-pressed="true"]::after{content:" · " attr(data-next);font-size:11px;color:#7fbfa3;font-weight:400}
+.live-toasts{position:fixed;top:54px;right:16px;z-index:9000;display:grid;gap:10px;width:min(360px,calc(100vw - 32px));pointer-events:none}
+.live-toast{position:relative;pointer-events:auto;padding:12px 40px 12px 14px;border-radius:10px;border:1px solid #3a6f8f;border-left-width:4px;background:linear-gradient(150deg,#0e2638f2,#061019f2);box-shadow:0 10px 30px #000a;color:#e3edf8;animation:toast-in .45s cubic-bezier(.2,.9,.3,1.2)}
+.live-toast strong{display:block;font-size:14px;letter-spacing:.5px}.live-toast p{margin:4px 0 0;font-size:13px;color:#b9cddd}
+.live-toast.tone-good{border-left-color:#5fd39a}.live-toast.tone-great{border-left-color:#e8c581;box-shadow:0 10px 30px #000a,0 0 24px #e8c58144}
+.live-toast.tone-warn{border-left-color:#e6b450}.live-toast.tone-danger{border-left-color:#ff6b5b;background:linear-gradient(150deg,#3a1414f2,#140707f2)}
+.live-toast.tone-lost{border-left-color:#a78bff;background:linear-gradient(150deg,#21163af2,#0b0716f2)}
+.live-toast-close{position:absolute;top:6px;right:6px;min-width:30px!important;min-height:30px!important;padding:0!important;border-radius:6px;background:transparent!important;border:0!important;color:#9fb7cc!important;cursor:pointer}
+.live-toast.is-out{opacity:0;transform:translateX(30px);transition:.4s}
+@keyframes toast-in{from{opacity:0;transform:translateX(40px)}}
+@media(prefers-reduced-motion:reduce){.live-toast{animation:none}.live-toast.is-out{transition:none}}
+
+/* Alpha 1.7 · Tutorial de la primera hora */
+.tutorial{display:grid;grid-template-columns:minmax(180px,300px) 1fr;gap:20px;align-items:stretch;padding:0;overflow:hidden;border-color:#3b6f95;background:linear-gradient(120deg,#0b1d2ce6,#06111bf0)}
+.tutorial.is-ready{border-color:#5fd39a;box-shadow:0 0 0 1px #5fd39a55,0 0 30px #5fd39a22}
+.tutorial.is-finished{border-color:#e8c581}
+.tutorial-art{position:relative;min-height:220px;background:#030a12}
+.tutorial-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.1) contrast(1.05)}
+.tutorial-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 55%,#0b1d2c)}
+.tutorial-body{padding:18px 22px 16px 0;display:grid;gap:10px;align-content:start}
+.tutorial-head{display:grid;grid-template-columns:1fr auto;align-items:start;column-gap:12px}
+.tutorial-head .section-kicker{grid-column:1}.tutorial-head h2{grid-column:1;margin:2px 0 0}
+.tutorial-fold{grid-column:2;grid-row:1/3;min-height:34px!important;padding:4px 12px!important;font-size:13px}
+.tutorial-line{margin:0;padding:10px 14px;border-left:3px solid #6fb7e6;background:#0d2436aa;border-radius:0 8px 8px 0}
+.tutorial-line p{margin:0;font-style:italic;color:#dbe8f4;line-height:1.5}
+.tutorial-line cite{display:block;margin-top:6px;font-size:12px;color:#8fb3cc;font-style:normal;letter-spacing:.4px}
+.tutorial-goal{margin:0;font-weight:600;color:#e7f0f9}.tutorial-goal.is-done{color:#9ff0c2}
+.tutorial-check{display:inline-block;width:1.2em;text-align:center}
+.tutorial-reward{margin:0;color:#e8c581;font-size:14px}
+.tutorial-progress{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:4px}
+.tutorial-progress span{height:6px;border-radius:3px;background:#1d3446}
+.tutorial-progress .is-done{background:linear-gradient(90deg,#4fc58c,#9ff0c2)}
+.tutorial-progress .is-current{background:#6fb7e6;animation:tut-pulse 1.6s ease-in-out infinite}
+@keyframes tut-pulse{50%{opacity:.45}}
+.tutorial.is-folded{display:block;padding:12px 18px}
+.tutorial.is-folded .tutorial-head h2{font-size:18px}
+.tutorial-goal-mini{margin:8px 0 0;font-size:14px;color:#b9cddd}
+@media(max-width:720px){.tutorial{grid-template-columns:1fr}.tutorial-art{min-height:150px}.tutorial-art::after{background:linear-gradient(180deg,transparent 50%,#0b1d2c)}.tutorial-body{padding:0 16px 16px}}
+@media(prefers-reduced-motion:reduce){.tutorial-progress .is-current{animation:none}}
+
+/* Alpha 1.8 · Lunas */
+.world-moon{position:absolute;top:5%;left:2.5%;z-index:3;filter:drop-shadow(0 0 18px #9fc4ff33);animation:moon-float 9s ease-in-out infinite;pointer-events:auto}
+@keyframes moon-float{50%{transform:translate(-6px,8px)}}
+.moon-panel{margin-top:18px;padding:18px;border:1px solid #3a5876;border-radius:14px;background:linear-gradient(140deg,#0b1724f0,#050b12f5)}
+.moon-hero{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.moon-hero h3{margin:2px 0 6px;font-size:22px}
+.moon-lore{margin:0;color:#b6c8d8;font-style:italic;line-height:1.5}
+.moon-facilities{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.moon-facility{position:relative;display:grid;gap:6px;align-content:start;padding:14px;border:1px solid #2b4560;border-radius:10px;background:#0a1826}
+.moon-facility.is-upgrading{border-color:#6fb7e6;box-shadow:0 0 18px #6fb7e622}
+.moon-level{position:absolute;top:12px;right:12px;padding:2px 8px;border-radius:999px;background:#13304a;color:#9fdcff;font-size:12px;font-weight:600}.moon-facility strong{padding-right:90px}
+.moon-facility p{margin:0;font-size:13px;color:#a9bccd}
+.moon-cost{color:#e8c581!important}.moon-due{color:#9fdcff!important}
+.moon-tool{margin-top:16px;padding:14px;border:1px solid #2b4560;border-radius:10px;background:#081420}
+.moon-tool h4{margin:0 0 6px}.moon-tool p{margin:4px 0;color:#a9bccd;font-size:14px}
+.moon-tool input[type=number]{width:110px}
+.moon-ships{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+.moon-ship{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.moon-ship input{width:90px}
+.phalanx-result{margin-top:10px;display:grid;gap:6px}
+.phalanx-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:0;padding:8px 10px;border-radius:8px;background:#0d2133;font-size:13px}
+.phalanx-line.is-hostile{background:#3a1414;border-left:3px solid #ff6b5b}
+.phalanx-line time{color:#8fb3cc}
+.sector-moon{position:absolute;top:6px;right:8px;font-size:18px;color:#dfe8f2;text-shadow:0 0 8px #9fc4ff}
+.sector-art{position:relative}
+.battle-moon{color:#dfe8f2;font-weight:600}.battle-moon-chance{color:#8fb3cc;font-size:13px}
+.moon-report h4{color:#e8c581}
+@media(max-width:720px){.moon-hero{grid-template-columns:1fr;justify-items:center;text-align:center}.world-moon{width:72px!important;height:72px!important}}
+@media(prefers-reduced-motion:reduce){.world-moon{animation:none}}
