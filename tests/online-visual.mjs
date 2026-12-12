@@ -22,8 +22,9 @@ try{
   await page.locator(".access-visual img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".showcase-grid figure").count(),4);
   assert.equal(await page.locator(".galaxy-gallery figure").count(),5);
-  for(const img of await page.locator(".galaxy-gallery img").all())await img.evaluate(i=>i.decode());
-  for(const img of await page.locator(".showcase-grid img").all())await img.evaluate(i=>i.decode());
+  // Imágenes diferidas (loading="lazy"): se desplaza hasta cada una, como haría el jugador, antes de decodificarla.
+  for(const img of await page.locator(".showcase-grid img, .galaxy-gallery img").all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
+  await page.evaluate(()=>scrollTo(0,0));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-access-"+width+".png",fullPage:true});
   // Only test routes are intercepted. No external service or real credentials.
