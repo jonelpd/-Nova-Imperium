@@ -6,7 +6,7 @@ import {moonView,moonNames,jumpTargets,phalanxLines,drawMoon} from "./moons.mjs?
 import {FOLDERS,MESSAGE_LIMITS,validateDraft,replyDraft,messageNotices,unreadLabel,whenLabel,messageError} from "./messages.mjs?v=1";
 import {tutorialView,tutorialNotices,rewardLabel,TUTORIAL_STEPS} from "./tutorial.mjs?v=1";
 import {EXPLORE_LEVELS,expeditionStory,expeditionArt,expeditionPhase,phaseProgress,PHASE_LABEL,flightLog,expeditionFuel,deepSpaceDistance} from "./expeditions.mjs?v=1";
-import config from "./config.mjs?v=2";
+import config from "./config.mjs?v=3";
 import {configReady,createClient} from "./client.mjs";
 import {planBattle,openReplay,outcomeLabel} from "./replay.mjs?v=1";
 import {buildingCost,catalogCost,researchStep,canAfford,projectProgress,createPendingOrder,orderJournal} from "./management.mjs";
@@ -741,7 +741,7 @@ $("sector-home").addEventListener("click",()=>navigateSector(0));
 $("sector-prev").addEventListener("click",()=>navigateSector(-1));
 $("sector-next").addEventListener("click",()=>navigateSector(1));
 $("login").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.login(email,password);await lobby();});});
-$("signup").addEventListener("click",()=>{if(config.registrationEnabled===false)return;if(!$("login").reportValidity())return;if($("password").value.length<12){status("La contraseña de registro debe tener al menos 12 caracteres.");return;}perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";await client.signup(email,password);status("Si el registro está disponible, recibirás instrucciones de verificación. Confirma el correo y después inicia sesión.");});});
+$("signup").addEventListener("click",()=>{if(config.registrationEnabled===false)return;if(!$("login").reportValidity())return;if($("password").value.length<12){status("La contraseña de registro debe tener al menos 12 caracteres.");return;}if(!$("terms").checked){status("Para crear la cuenta debes aceptar las condiciones de uso y la política de privacidad.");$("terms").focus();return;}perform(async()=>{const email=$("email").value.trim(),password=$("password").value;$("password").value="";const back=location.protocol==="https:"?location.origin+location.pathname:undefined;await client.signup(email,password,back);status("Cuenta solicitada. Te hemos enviado un correo de verificación (revisa también la carpeta de spam). Pulsa el enlace y después inicia sesión aquí.");});});
 $("logout").addEventListener("click",()=>perform(async()=>{await client.logout();reset();status("Sesión cerrada en este navegador.");}));
 $("found").addEventListener("submit",e=>{e.preventDefault();perform(async()=>{const race=$("races").querySelector("input:checked");if(!race)return;const data=await client.found(Number($("universe").value),race.value,$("name").value.trim());await openEmpire(data.empire.empire_id);});});
 $("refresh").addEventListener("click",()=>perform(()=>openEmpire(current)));
@@ -750,6 +750,7 @@ $("planet").addEventListener("change",()=>{renderWorld();renderSector();});
 $("retry-order").addEventListener("click",()=>perform(retryOrder));
 setInterval(()=>{updateTimers();updateMissionTimers();},1000);
 // A verification redirect may contain a token fragment. Do not retain or use it.
+const verifiedReturn=/(^#|&)type=signup(&|$)/.test(location.hash)&&/(^#|&)access_token=/.test(location.hash),verifyError=/(^#|&)error_code=/.test(location.hash);
 if(location.hash&&!["#world","#research-panel","#galactic-panel","#community-panel","#operations-panel"].includes(location.hash)){history.replaceState(null,"",location.pathname+location.search);}
-if(config.registrationEnabled===false){$("signup").hidden=true;}
-if(configReady(config)){client=createClient(config);try{journal=orderJournal(sessionStorage,config.apiUrl,config.authUrl);}catch{/* Read access remains available. */}lock(false);status("Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}
+if(config.registrationEnabled===false){$("signup").hidden=true;$("terms-row").hidden=true;}
+if(configReady(config)){client=createClient(config);try{journal=orderJournal(sessionStorage,config.apiUrl,config.authUrl);}catch{/* Read access remains available. */}lock(false);status(verifiedReturn?"Correo verificado. Ya puedes iniciar sesión y fundar tu imperio.":verifyError?"El enlace de verificación ha caducado o no es válido. Vuelve a registrarte para recibir uno nuevo.":config.registrationEnabled?"Acceso online preparado. Inicia sesión o crea tu cuenta para unirte al universo.":"Acceso online preparado. Inicia sesión con una cuenta verificada.");}else{reset();lock(false);status("Universo multijugador aún no conectado. La demostración individual sigue disponible; no se crean cuentas ni imperios desde esta pantalla.");}

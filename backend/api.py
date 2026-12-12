@@ -46,7 +46,11 @@ def verify_token(token):
         raise ApiError(503, "Autenticación temporalmente no disponible") from None
 
 def enforce_alpha_access(account):
-    """Fail closed on Northflank until explicit authorized player UUIDs exist."""
+    """Fail closed on Northflank until explicit authorized player UUIDs exist.
+    NOVA_PUBLIC_ACCESS=1 opens the game to any verified account (verify_token already
+    rejects anonymous and unconfirmed users)."""
+    if os.environ.get("NOVA_PUBLIC_ACCESS") == "1":
+        return
     raw = os.environ.get("NOVA_ALPHA_ALLOWED_USERS")
     if raw is None and not os.environ.get("NF_PROJECT_ID"):
         return

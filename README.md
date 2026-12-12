@@ -30,3 +30,6 @@ La demo y las páginas `razas.html` y `online.html` cargan `assets/fx/nova-fx.js
 
 ## Alpha 2.0 · Comunicaciones entre jugadores
 Mensajes privados entre imperios por nombre, canal de alianza, bloqueo, contador de no leídos y aviso en vivo. Detalles en [docs/mensajes.md](docs/mensajes.md).
+
+## Alpha abierta
+Registro público con verificación por correo, condiciones de uso y política de privacidad. Cómo enlazar el juego desde otra web y usar un dominio propio: [docs/publicar.md](docs/publicar.md).

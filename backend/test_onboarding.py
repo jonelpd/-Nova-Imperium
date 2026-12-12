@@ -49,6 +49,18 @@ class TestAlphaAccess(unittest.TestCase):
             self.assertEqual(call("forged"),401)
         with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":""}):
             self.assertEqual(call("alice"),403)
+        with patch.dict(os.environ,{"NOVA_PUBLIC_ACCESS":"1","NOVA_ALPHA_ALLOWED_USERS":""}):
+            reached=[]
+            def fake_db():
+                reached.append(1); raise RuntimeError("stop")
+            open_app=make_app(auth,fake_db)
+            def call_open(token):
+                r=[];env={"REQUEST_METHOD":"GET","PATH_INFO":"/v1/me/empires","HTTP_AUTHORIZATION":"Bearer "+token}
+                b"".join(open_app(env,lambda status,headers:r.append(int(status.split()[0]))));return r[0]
+            self.assertNotIn(call_open("bob"),(401,403)); self.assertEqual(reached,[1])   # registro público: cualquier cuenta verificada pasa
+            self.assertEqual(call_open("forged"),401); self.assertEqual(reached,[1])      # la sesión sigue siendo obligatoria
+        with patch.dict(os.environ,{"NOVA_PUBLIC_ACCESS":"yes","NOVA_ALPHA_ALLOWED_USERS":""}):
+            self.assertEqual(call("bob"),403)                           # solo el valor exacto "1" abre
         with patch.dict(os.environ,{"NOVA_ALPHA_ALLOWED_USERS":"not-a-uuid"}):
             self.assertEqual(call("alice"),503)
         with patch.dict(os.environ,{"NF_PROJECT_ID":"default"}):

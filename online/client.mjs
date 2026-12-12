@@ -26,9 +26,12 @@ export function createClient(config,fetcher=globalThis.fetch){
     if(typeof r?.access_token!=="string"||!r.access_token||!Number.isFinite(r.expires_in)||r.expires_in<=0||!r.user?.email_confirmed_at||r.user?.is_anonymous)throw new RequestError(403);
     token=r.access_token;expires=Date.now()+r.expires_in*1000;
   }
-  async function signup(email,password){
+  async function signup(email,password,returnTo){
     // Verification is configured in the provider. Never use a signup response as a session.
-    await request(auth+"/auth/v1/signup",{apikey:config.publishableKey},{email,password});
+    // returnTo: page the verification e-mail links back to (must be https, no credentials, no fragment).
+    let query="";
+    if(returnTo!==undefined){const u=new URL(returnTo);if(u.protocol!=="https:"||u.username||u.password||u.hash)throw new Error("Invalid return URL");query="?redirect_to="+encodeURIComponent(u.href);}
+    await request(auth+"/auth/v1/signup"+query,{apikey:config.publishableKey},{email,password});
   }
   async function logout(){
     const t=token;clear();

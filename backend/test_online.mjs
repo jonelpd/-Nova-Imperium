@@ -6,9 +6,9 @@ const good={enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://
 const eid="00000000-0000-4000-8000-000000000101";
 const response=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
 test("published config is safe; reject secrets, insecure URL and path",()=>{
- // Alpha privada abierta (12-12-2026): la config publicada debe ser válida y solo pública.
+ // Alpha abierta (12-12-2026): config válida, solo datos públicos y registro de cuentas activo.
  assert.equal(configReady(config),config.enabled===true);
- assert.equal(config.registrationEnabled,false);
+ assert.equal(typeof config.registrationEnabled,"boolean");
  assert.doesNotMatch(JSON.stringify(config),/sb_secret_|service_role|postgres(ql)?:\/\//);
  assert.equal(configReady({...config,enabled:false}),false);
  for(const c of [{...good,authUrl:"http://example.invalid"},{...good,apiUrl:"https://u:p@api.example.invalid"},{...good,publishableKey:"sb_secret_test"},{...good,apiUrl:"https://api.example.invalid/v1"}])assert.equal(configReady(c),false);
@@ -411,4 +411,13 @@ test("mensajería: borradores, avisos y respuestas", async () => {
   assert.throws(() => ops.validateMission({kind: "message_send", requestId: rid, to: "Lyra", channel: "alliance", subject: "a", body: "b"}));
   assert.throws(() => ops.validateMission({kind: "message_block", requestId: rid, name: "Lyra", blocked: "si"}));
   assert.equal(ops.validateMission({kind: "message_delete", requestId: rid, id: "5"}).id, "5");
+});
+
+test("el registro devuelve al juego tras verificar el correo y rechaza destinos inseguros",async()=>{
+  const urls=[];const c=createClient(good,async url=>{urls.push(url);return response({});});
+  await c.signup("user@example.invalid","test-password-long","https://jonelpd.github.io/-Nova-Imperium/online.html");
+  assert.equal(urls[0],"https://auth.example.invalid/auth/v1/signup?redirect_to="+encodeURIComponent("https://jonelpd.github.io/-Nova-Imperium/online.html"));
+  await c.signup("user@example.invalid","test-password-long");assert.equal(urls[1],"https://auth.example.invalid/auth/v1/signup");
+  for(const bad of ["http://example.invalid/","https://u:p@example.invalid/","https://example.invalid/#x","javascript:alert(1)"])await assert.rejects(c.signup("a@b.invalid","x".repeat(12),bad));
+  assert.equal(urls.length,2);
 });

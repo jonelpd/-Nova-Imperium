@@ -14,7 +14,11 @@ try{
   const statusText=await page.locator("#status").innerText(),openAlpha=/Acceso online preparado/.test(statusText);
   assert.match(statusText,openAlpha?/Acceso online preparado/:/aún no conectado/);
   assert.equal(await page.locator("#signin").isDisabled(),!openAlpha);
-  assert.ok(await page.locator("#signup").isDisabled());
+  const registration=(await import("../online/config.mjs")).default.registrationEnabled===true;
+  // Registro: visible y activo solo si la config publicada lo abre; nunca sin aceptar las condiciones.
+  assert.equal(await page.locator("#signup").isVisible(),registration);
+  assert.equal(await page.locator("#terms-row").isVisible(),registration);
+  if(registration&&openAlpha){assert.equal(await page.locator("#signup").isDisabled(),false);assert.equal(await page.locator("#terms").isChecked(),false);}
   await page.locator(".access-visual img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".showcase-grid figure").count(),4);
   assert.equal(await page.locator(".galaxy-gallery figure").count(),5);
