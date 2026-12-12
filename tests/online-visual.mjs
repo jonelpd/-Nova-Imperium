@@ -10,8 +10,9 @@ try{
   await page.goto(url,{waitUntil:"networkidle"});
   // Con la config publicada: alpha cerrada («aún no conectado», acceso bloqueado) o abierta por invitación
   // («Acceso online preparado», inicio de sesión activo). El alta de cuentas nuevas sigue siempre cerrada.
-  const openAlpha=/Acceso online preparado/.test(await page.locator("#status").innerText());
-  assert.match(await page.locator("#status").innerText(),openAlpha?/Acceso online preparado/:/aún no conectado/);
+  await page.waitForFunction(()=>/Acceso online preparado|aún no conectado/.test(document.getElementById("status")?.textContent||""));
+  const statusText=await page.locator("#status").innerText(),openAlpha=/Acceso online preparado/.test(statusText);
+  assert.match(statusText,openAlpha?/Acceso online preparado/:/aún no conectado/);
   assert.equal(await page.locator("#signin").isDisabled(),!openAlpha);
   assert.ok(await page.locator("#signup").isDisabled());
   await page.locator(".access-visual img").evaluate(img=>img.decode());
