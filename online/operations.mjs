@@ -8,7 +8,7 @@ export const RACE_ROLES=Object.freeze({"aster": {"colonizadora": "arca", "espion
 export const MILITARY_ROLES=Object.freeze(["ligera", "caza_pesado", "pesada", "bombardero", "destructor", "crucero", "crucero_batalla", "acorazado", "dreadnought", "insignia"]),HEAVY_ROLES=Object.freeze(["pesada", "bombardero", "destructor", "crucero", "crucero_batalla", "acorazado", "dreadnought", "insignia"]);
 const FLEET_IDS=new Set(["acechador", "acorazado-dominio", "arco-prismatico", "arconte", "behemot", "carguero", "catedral-de-luz", "caza", "centinela", "colmena-de-guerra", "corona-estelar", "crucero", "crucero-de-batalla", "custodio-celeste", "desgarrador", "destructor", "devastador-abisal", "disruptor", "ejecutor", "enjambre", "escupidor", "espada-del-alba", "fragata", "fragmentador", "guardian-prismatico", "halcon", "heraldo-solar", "imperator", "interceptor", "kraken", "lagrima-ardiente", "lanza-luz", "leviatan", "madre-del-abismo", "martillo", "monada", "paradigma", "portador", "santuario-errante", "singularidad", "titan", "transportador-modular", "vector", "velo-mercante"]),COMBAT_IDS=new Set(["acechador", "acorazado-dominio", "arco-prismatico", "arconte", "behemot", "catedral-de-luz", "caza", "centinela", "colmena-de-guerra", "corona-estelar", "crucero", "crucero-de-batalla", "custodio-celeste", "desgarrador", "destructor", "devastador-abisal", "disruptor", "ejecutor", "enjambre", "escupidor", "espada-del-alba", "fragata", "fragmentador", "guardian-prismatico", "halcon", "heraldo-solar", "imperator", "interceptor", "kraken", "lagrima-ardiente", "lanza-luz", "leviatan", "madre-del-abismo", "martillo", "monada", "paradigma", "santuario-errante", "singularidad", "titan", "vector"]),HEAVY_IDS=new Set(["acorazado-dominio", "arconte", "behemot", "catedral-de-luz", "centinela", "colmena-de-guerra", "corona-estelar", "crucero", "crucero-de-batalla", "custodio-celeste", "desgarrador", "destructor", "devastador-abisal", "disruptor", "ejecutor", "escupidor", "espada-del-alba", "fragata", "fragmentador", "guardian-prismatico", "heraldo-solar", "imperator", "kraken", "lagrima-ardiente", "leviatan", "madre-del-abismo", "martillo", "monada", "paradigma", "santuario-errante", "singularidad", "titan"]);
 export const raceRoles=race=>RACE_ROLES[race]||RACE_ROLES.aster;
-export const missionKinds=["colonize","spy","transport","attack","conquer","unload","unload_loot","recycle","unload_recycle","expedition","tutorial_claim","moon_build","phalanx","moon_jump"];
+export const missionKinds=["colonize","spy","transport","attack","conquer","unload","unload_loot","recycle","unload_recycle","expedition","tutorial_claim","moon_build","phalanx","moon_jump","message_send","message_read","message_delete","message_block"];
 // Alpha 1.5: naves que pueden ir de expedición (militares, carga, reciclaje y espionaje de cada raza).
 export const EXPEDITION_ROLES=Object.freeze([...MILITARY_ROLES,"carga","reciclaje","espionaje"]);
 export const EXPEDITION_IDS=new Set(Object.values(RACE_ROLES).flatMap(r=>EXPEDITION_ROLES.map(k=>r[k])));
@@ -18,6 +18,26 @@ export function validateMission(b){
  const common=["kind","requestId"];
  if(["unload","unload_loot","unload_recycle"].includes(b.kind)){
   if(!exact(b,[...common,"missionId"])||typeof b.missionId!=="string"||!uuid.test(b.missionId))fail();
+  return Object.freeze({...b});
+ }
+ if(b.kind==="message_send"){
+  const text=v=>typeof v==="string"&&!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(v);
+  const ok=typeof b.subject==="string"&&!/[\u0000-\u001f\u007f]/.test(b.subject)&&Array.from(b.subject).length>=1&&Array.from(b.subject).length<=80&&text(b.body)&&Array.from(b.body).length>=1&&Array.from(b.body).length<=2000;
+  if(!ok)fail();
+  if(b.channel!==undefined){if(!exact(b,[...common,"channel","subject","body"])||b.channel!=="alliance")fail();}
+  else if(!exact(b,[...common,"to","subject","body"])||typeof b.to!=="string"||/[\u0000-\u001f\u007f]/.test(b.to)||Array.from(b.to.trim()).length<3||Array.from(b.to.trim()).length>40)fail();
+  return Object.freeze({...b});
+ }
+ if(b.kind==="message_read"){
+  if(!exact(b,[...common,"ids"])||!Array.isArray(b.ids)||!b.ids.length||b.ids.length>100||!b.ids.every(planetId))fail();
+  return Object.freeze({...b,ids:Object.freeze([...b.ids])});
+ }
+ if(b.kind==="message_delete"){
+  if(!exact(b,[...common,"id"])||!planetId(b.id))fail();
+  return Object.freeze({...b});
+ }
+ if(b.kind==="message_block"){
+  if(!exact(b,[...common,"name","blocked"])||typeof b.name!=="string"||/[\u0000-\u001f\u007f]/.test(b.name)||Array.from(b.name.trim()).length<3||Array.from(b.name.trim()).length>40||typeof b.blocked!=="boolean")fail();
   return Object.freeze({...b});
  }
  if(b.kind==="tutorial_claim"){

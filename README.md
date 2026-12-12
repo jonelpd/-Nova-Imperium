@@ -27,3 +27,6 @@ Cada informe de batalla del portal online abre una repetición cinematográfica 
 
 ## Experiencia visual (Alpha 0.9 · Horizonte Vivo)
 La demo y las páginas `razas.html` y `online.html` cargan `assets/fx/nova-fx.js` y `assets/fx/nova-fx.css`: planeta renderizado en tiempo real, fondo espacial animado, sistema solar iluminado, transiciones cinematográficas y sonido ambiental opcional (botón inferior derecho). Detalles en `docs/experiencia-visual.md`.
+
+## Alpha 2.0 · Comunicaciones entre jugadores
+Mensajes privados entre imperios por nombre, canal de alianza, bloqueo, contador de no leídos y aviso en vivo. Detalles en [docs/mensajes.md](docs/mensajes.md).

@@ -8,7 +8,7 @@ import re
 import uuid
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 import psycopg
 from psycopg.rows import dict_row
 from race_catalog import CAT as RACE_CAT,ROLES as RACE_ROLES,MILITARY as RACE_MILITARY
@@ -138,6 +138,7 @@ def empire_state(conn, account, empire_id):
       nova.expedition_slots(e.id) AS expedition_slots,
       nova.tutorial_status(e.id) AS tutorial,
       nova.moon_status(e.id) AS moons,
+      nova.message_summary(e.id) AS messages,
       COALESCE((SELECT jsonb_agg(q ORDER BY q.id DESC) FROM (SELECT id,created_at,payload FROM nova.reports WHERE empire_id=e.id ORDER BY id DESC LIMIT 100) q),'[]'::jsonb) AS reports,
       COALESCE((SELECT jsonb_object_agg(r.tech_id,r.level) FROM nova.research r WHERE r.empire_id=e.id),'{}'::jsonb) AS research,
       (SELECT ev.payload FROM nova.events ev WHERE ev.empire_id=e.id AND ev.kind='research' AND ev.completed_at IS NULL) AS research_job,
@@ -309,6 +310,47 @@ def moon_command(conn,empire_id,body):
                 "Gate required":"Ambas lunas necesitan salto cuántico","Gate charging":"El salto cuántico se está recargando","Insufficient units":"Naves insuficientes"}
         if msg in errors:
             raise ApiError(409,errors[msg]) from None
+        raise
+    return 200,{kind:result}
+
+def message_command(conn,empire_id,body):
+    kind=body.get("kind")
+    try:
+        if not isinstance(body.get("requestId"),str): raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        if kind=="message_send":
+            if not set(body)<= {"kind","requestId","to","channel","subject","body"} or not {"subject","body"}<=set(body): raise ValueError()
+            subject,text=body["subject"],body["body"]
+            if not isinstance(subject,str) or not isinstance(text,str) or not 1<=len(subject)<=80 or not 1<=len(text)<=2000 or "\x00" in subject+text+str(body.get("to","")): raise ValueError()
+            if body.get("channel")=="alliance" and "to" not in body:
+                if os.environ.get("NOVA_ALLIANCE_ENABLED")!="1": raise ApiError(403,"Las alianzas no están activas")
+                to=None
+            elif "channel" not in body and isinstance(body.get("to"),str) and 3<=len(body["to"].strip())<=40:
+                to=body["to"]
+            else: raise ValueError()
+            sql,args="SELECT nova.send_message(%s,%s,%s,%s,%s) AS result",(empire_id,rid,to,subject,text)
+        elif kind=="message_read":
+            ids=body.get("ids")
+            if set(body)!={"kind","requestId","ids"} or not isinstance(ids,list) or not 1<=len(ids)<=100 or any(not isinstance(i,str) or not PLANET_ID.fullmatch(i) for i in ids): raise ValueError()
+            sql,args="SELECT nova.mark_messages_read(%s,%s) AS result",(empire_id,[int(i) for i in ids])
+        elif kind=="message_delete":
+            if set(body)!={"kind","requestId","id"} or not isinstance(body["id"],str) or not PLANET_ID.fullmatch(body["id"]): raise ValueError()
+            sql,args="SELECT nova.delete_message(%s,%s) AS result",(empire_id,int(body["id"]))
+        else:
+            name,blocked=body.get("name"),body.get("blocked")
+            if set(body)!={"kind","requestId","name","blocked"} or not isinstance(name,str) or "\x00" in name or not 3<=len(name.strip())<=40 or type(blocked) is not bool: raise ValueError()
+            sql,args="SELECT nova.block_sender(%s,%s,%s) AS result",(empire_id,name,blocked)
+    except (ValueError,TypeError,KeyError,OverflowError):
+        raise ApiError(400,"Mensaje inválido") from None
+    try:
+        result=conn.execute(sql,args).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg=="Empire not found": raise ApiError(404,"Imperio no encontrado") from None
+        if msg=="Invalid message": raise ApiError(400,"Mensaje inválido") from None
+        errors={"Recipient not found":(404,"No existe ningún imperio con ese nombre en este universo"),"Message not found":(404,"Mensaje no encontrado"),
+                "Message rate":(429,"Estás enviando demasiados mensajes. Espera un poco."),"No alliance":(409,"No perteneces a ninguna alianza")}
+        if msg in errors: raise ApiError(*errors[msg]) from None
         raise
     return 200,{kind:result}
 
@@ -558,6 +600,22 @@ def route(env, account, conn):
         result=conn.execute("SELECT nova.read_alliances(%s) AS result",(u,)).fetchone()["result"]
         if result is None: raise ApiError(404,"Alianzas no disponibles")
         return 200,result
+    inbox=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/messages",path)
+    if method=="GET" and inbox:
+        try: eid=uuid.UUID(inbox.group(1))
+        except ValueError: raise ApiError(404,"Imperio no encontrado") from None
+        try: q=parse_qs(env.get("QUERY_STRING",""),keep_blank_values=True,max_num_fields=4)
+        except ValueError: raise ApiError(400,"Consulta inválida") from None
+        if any(len(v)!=1 for v in q.values()): raise ApiError(400,"Consulta inválida")
+        folder=(q.get("folder") or ["inbox"])[0]; before=(q.get("before") or [None])[0]
+        if folder not in ("inbox","sent","alliance") or set(q)-{"folder","before"} or (before is not None and not PLANET_ID.fullmatch(before)):
+            raise ApiError(400,"Consulta inválida")
+        try:
+            result=conn.execute("SELECT nova.read_messages(%s,%s,%s,30) AS result",(eid,folder,int(before) if before else None)).fetchone()["result"]
+        except psycopg.errors.RaiseException as exc:
+            if exc.diag.message_primary=="Empire not found": raise ApiError(404,"Imperio no encontrado") from None
+            raise
+        return 200,result
     own_alliance=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/alliance",path)
     if method=="GET" and own_alliance:
         try: eid=uuid.UUID(own_alliance.group(1))
@@ -637,6 +695,8 @@ def route(env, account, conn):
             return tutorial_command(conn,empire_id,body)
         if kind in ("moon_build","phalanx","moon_jump"):
             return moon_command(conn,empire_id,body)
+        if kind in ("message_send","message_read","message_delete","message_block"):
+            return message_command(conn,empire_id,body)
         field="buildingId" if kind=="build" else "techId" if kind=="research" else "unitId" if kind=="manufacture" else None
         expected={"requestId","kind","planetId",field}
         if kind=="manufacture": expected.add("quantity")
@@ -720,7 +780,7 @@ def make_app(auth=verify_token, connect=db_connect):
         except Exception:
             log.error("Unexpected onboarding error")
             status,payload=500,{"error":"Error interno"}
-        reason={200:"OK",204:"No Content",400:"Bad Request",401:"Unauthorized",403:"Forbidden",404:"Not Found",409:"Conflict",413:"Payload Too Large",415:"Unsupported Media Type",500:"Internal Server Error",503:"Service Unavailable"}[status]
+        reason={200:"OK",204:"No Content",400:"Bad Request",401:"Unauthorized",403:"Forbidden",404:"Not Found",409:"Conflict",413:"Payload Too Large",415:"Unsupported Media Type",429:"Too Many Requests",500:"Internal Server Error",503:"Service Unavailable"}[status]
         body=b"" if payload is None else json.dumps(payload,default=str,ensure_ascii=False).encode("utf-8")
         headers.append(("Content-Length",str(len(body))))
         start_response(str(status)+" "+reason,headers)

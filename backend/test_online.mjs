@@ -378,3 +378,37 @@ test("fleet map: feed, timeline and list lines",async()=>{
  assert.match(F.fleetLine(s,now).name,/Ataque de Kael/);
  assert.deepEqual(F.fleetFeed(null),{own:[],fleets:[]});
 });
+
+test("mensajería: borradores, avisos y respuestas", async () => {
+  const m = await import("../online/messages.mjs");
+  const ok = m.validateDraft({to: " Lyra ", subject: " Tratado ", body: "Hola\r\n\tamigo  \n"}, "Orion");
+  assert.deepEqual(ok, {ok: true, body: {kind: "message_send", to: "Lyra", subject: "Tratado", body: "Hola\n  amigo"}});
+  assert.equal(m.validateDraft({to: "orion", subject: "x", body: "y"}, "Orion").ok, false);
+  assert.equal(m.validateDraft({to: "Ly", subject: "x", body: "y"}).ok, false);
+  assert.equal(m.validateDraft({to: "Lyra", subject: "x".repeat(81), body: "y"}).ok, false);
+  assert.equal(m.validateDraft({to: "Lyra", subject: "x", body: "y".repeat(2001)}).ok, false);
+  assert.equal(m.validateDraft({to: "Lyra", subject: "x", body: "a\u0000b"}).ok, false);
+  assert.equal(m.validateDraft({to: "Lyra", subject: "x", body: "   \n "}).ok, false);
+  assert.deepEqual(m.validateDraft({channel: "alliance", subject: "Plan", body: "Al alba"}).body, {kind: "message_send", channel: "alliance", subject: "Plan", body: "Al alba"});
+  const r = m.replyDraft({from: "Lyra", subject: "Re: Paz", body: "uno\ndos"});
+  assert.equal(r.subject, "Re: Paz"); assert.equal(r.to, "Lyra"); assert.match(r.body, /> uno\n> dos/);
+  assert.equal(m.replyDraft({from: "A", subject: "x".repeat(80), body: ""}).subject.length, 80);
+  const prev = {empire_id: "e", messages: {unread: 0, latest: null}};
+  const next = {empire_id: "e", messages: {unread: 3, latest: {id: "9", from: "Lyra", subject: "Hola"}}};
+  const n = m.messageNotices(prev, next);
+  assert.equal(n.length, 1); assert.equal(n[0].title, "Nuevo mensaje de Lyra"); assert.match(n[0].text, /y 2 más/);
+  assert.deepEqual(m.messageNotices(next, next), []);
+  assert.deepEqual(m.messageNotices(prev, {...next, empire_id: "otro"}), []);
+  assert.deepEqual(m.messageNotices(prev, {empire_id: "e", messages: {unread: 0, latest: {id: "9"}}}), []);
+  assert.equal(m.unreadLabel({unread: 150}), "99+"); assert.equal(m.unreadLabel({unread: 0}), "");
+  assert.equal(m.whenLabel("2026-01-01T00:00:00Z", "2026-01-01T00:05:10Z"), "hace 5 min");
+  assert.equal(m.whenLabel("2026-01-01T00:00:00Z", "2026-01-01T03:00:00Z"), "hace 3 h");
+  assert.match(m.messageError(429), /demasiados/);
+  const ops = await import("../online/operations.mjs");
+  const rid = "11111111-1111-4111-8111-111111111111";
+  assert.equal(ops.validateMission({kind: "message_read", requestId: rid, ids: ["12", "13"]}).ids.length, 2);
+  assert.throws(() => ops.validateMission({kind: "message_read", requestId: rid, ids: ["0"]}));
+  assert.throws(() => ops.validateMission({kind: "message_send", requestId: rid, to: "Lyra", channel: "alliance", subject: "a", body: "b"}));
+  assert.throws(() => ops.validateMission({kind: "message_block", requestId: rid, name: "Lyra", blocked: "si"}));
+  assert.equal(ops.validateMission({kind: "message_delete", requestId: rid, id: "5"}).id, "5");
+});

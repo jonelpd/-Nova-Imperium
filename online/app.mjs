@@ -3,6 +3,7 @@ import {allowedMissions,missionCountdown,raceRoles,MILITARY_ROLES,EXPEDITION_ROL
 import {nextRefreshDelay,liveNotices} from "./live.mjs?v=1";
 import {fleetFeed,fleetLine,FLEET_KINDS} from "./fleetmap.mjs?v=1";
 import {moonView,moonNames,jumpTargets,phalanxLines,drawMoon} from "./moons.mjs?v=1";
+import {FOLDERS,MESSAGE_LIMITS,validateDraft,replyDraft,messageNotices,unreadLabel,whenLabel,messageError} from "./messages.mjs?v=1";
 import {tutorialView,tutorialNotices,rewardLabel,TUTORIAL_STEPS} from "./tutorial.mjs?v=1";
 import {EXPLORE_LEVELS,expeditionStory,expeditionArt,expeditionPhase,phaseProgress,PHASE_LABEL,flightLog,expeditionFuel,deepSpaceDistance} from "./expeditions.mjs?v=1";
 import config from "./config.mjs?v=2";
@@ -183,7 +184,7 @@ async function openEmpire(id,silent=false){
   if(!silent)$("community-content").replaceChildren(node("p","Selecciona una sección para consultar datos actuales."));
   const data=await client.state(id);if(current!==id){sector=null;$("sector-results").replaceChildren();$("mission-form").replaceChildren();}
   const previous=current===id?snapshot:null;snapshot=data.empire;current=id;receivedAt=performance.now();
-  if(previous)announce([...tutorialNotices(previous,snapshot,snapshot.race_id),...liveNotices(previous,snapshot,{...techs,...Object.fromEntries(Object.entries(buildings).map(([k,v])=>[k,v[0]])),...Object.fromEntries(raceUnits().map(([k,l])=>[k,l]))})]);
+  if(previous)announce([...messageNotices(previous,snapshot),...tutorialNotices(previous,snapshot,snapshot.race_id),...liveNotices(previous,snapshot,{...techs,...Object.fromEntries(Object.entries(buildings).map(([k,v])=>[k,v[0]])),...Object.fromEntries(raceUnits().map(([k,l])=>[k,l]))})]);
   journalBlocked=false;
   if(!pending){try{if(!journal)throw new Error("Journal unavailable");pending=journal.load(id);uncertain=!!pending;}catch{journalBlocked=true;}}
   updatePending();
@@ -196,6 +197,7 @@ async function openEmpire(id,silent=false){
   if(snapshot.planets.some(p=>p.planetId===old))$("planet").value=old;
   renderWorld();
   renderTutorial();
+  syncMessages(previous);
   renderOperations();
   renderSector();
   show("access",false);show("galaxy-preview",false);show("lobby",false);show("command",true);show("logout",true);updateMissionTimers();scheduleLive();if(silent)return;status(journalBlocked?"Registro local de órdenes no disponible o inválido. Las nuevas órdenes están bloqueadas en esta pestaña.":pending?"Orden recuperada. Reintenta manualmente la misma orden para confirmar su resultado.":"Estado recibido del servidor. Las órdenes y costes definitivos se validan en el servidor.");
@@ -436,6 +438,110 @@ function renderTutorial(){
  }
  body.append(progress);
  box.append(art,body);
+}
+
+// ---------------------------------------------------------------- Comunicaciones (Alpha 2.0)
+// Mensajes privados entre imperios y canal de alianza. No pasan por la cola de órdenes del imperio:
+// cada borrador conserva su requestId hasta que el servidor lo acepta, así un reintento nunca duplica el envío.
+let msgFolder="inbox",msgList=null,msgMore=false,msgOpen=null,msgDraft=null,msgNote="",msgLoading=false,msgEmpire=null;
+function msgBadge(){const b=$("messages-badge");if(!b)return;const t=unreadLabel(snapshot?.messages);b.textContent=t;b.hidden=!t;}
+function syncMessages(previous){
+ if(msgEmpire!==current){msgEmpire=current;msgFolder="inbox";msgList=null;msgOpen=null;msgDraft=null;msgNote="";}
+ msgBadge();
+ const changed=!previous||previous.messages?.latest?.id!==snapshot.messages?.latest?.id;
+ if(msgList===null||(changed&&msgFolder==="inbox"&&!msgDraft))loadMessages(false);else renderMessages();
+}
+async function loadMessages(more){
+ if(!client||!current||msgLoading)return;
+ const id=current,folder=msgFolder,before=more&&msgList?.length?msgList[msgList.length-1].id:null;
+ msgLoading=true;renderMessages();
+ try{
+  const r=await client.messages(id,folder,before);
+  if(id!==current||folder!==msgFolder)return;
+  const list=Array.isArray(r?.messages)?r.messages:[];
+  msgList=more?[...(msgList||[]),...list]:list;msgMore=list.length>=30;
+  if(folder==="alliance"&&r?.hasAlliance===false)msgNote="No perteneces a ninguna alianza: el canal se activará cuando te unas a una.";
+ }catch(e){if(e?.status===401)throw e;msgNote="No se pudo consultar el correo. Pulsa la carpeta para reintentar.";if(!more)msgList=[];}
+ finally{msgLoading=false;renderMessages();}
+}
+async function messageCall(body){return client.command(current,{...body,requestId:body.requestId||crypto.randomUUID()});}
+async function openMessage(m){
+ msgOpen=msgOpen===m.id?null:m.id;renderMessages();
+ if(msgFolder!=="inbox"||m.read||msgOpen!==m.id)return;
+ try{await messageCall({kind:"message_read",ids:[m.id]});m.read=true;if(snapshot?.messages)snapshot.messages.unread=Math.max(0,Number(snapshot.messages.unread)-1);msgBadge();renderMessages();}
+ catch{/* Se marcará al volver a abrirlo. */}
+}
+function compose(draft){msgDraft={to:"",subject:"",body:"",channel:msgFolder==="alliance"?"alliance":undefined,...draft,requestId:crypto.randomUUID(),uncertain:false,error:""};msgOpen=null;renderMessages();const f=$("msg-to")&&!msgDraft.to?$("msg-to"):$("msg-body");f?.focus();if(f?.tagName==="TEXTAREA"){f.setSelectionRange(0,0);f.scrollTop=0;}}
+async function sendDraft(){
+ const d=msgDraft;if(!d||d.sending)return;
+ const v=validateDraft(d,snapshot?.name);if(!v.ok){d.error=v.error;renderMessages();return;}
+ d.sending=true;d.error="";renderMessages();
+ try{await messageCall({...v.body,requestId:d.requestId});msgDraft=null;msgNote="Mensaje enviado"+(d.channel==="alliance"?" al canal de la alianza.":" a "+v.body.to+".");msgFolder=d.channel==="alliance"?"alliance":"sent";msgOpen=null;await loadMessages(false);}
+ catch(e){if(e?.status===401)throw e;d.sending=false;d.uncertain=![400,403,404,409,429].includes(e?.status);d.error=messageError(e?.status);renderMessages();}
+}
+async function messageAction(body,done){
+ try{await messageCall(body);done?.();}catch(e){if(e?.status===401)throw e;msgNote=messageError(e?.status);}
+ renderMessages();
+}
+function draftField(label,id,value,max,multi){
+ const l=node("label",label);const f=node(multi?"textarea":"input");f.id=id;f.value=value||"";f.maxLength=max;if(!multi){f.autocomplete="off";f.spellcheck=false;}else{f.rows=7;f.spellcheck=true;}
+ f.addEventListener("input",()=>{const key={"msg-to":"to","msg-subject":"subject","msg-body":"body"}[id];msgDraft[key]=f.value;if(!msgDraft.uncertain)msgDraft.requestId=crypto.randomUUID();if(multi)$("msg-count").textContent=Array.from(f.value).length+" / "+max;});
+ l.append(f);return l;
+}
+function renderMessages(){
+ const box=$("messages");if(!box)return;box.replaceChildren();
+ const tabs=node("div",undefined,"msg-tabs");tabs.setAttribute("role","tablist");
+ for(const[k,label]of Object.entries(FOLDERS)){
+  const t=node("button",label,"msg-tab"+(k===msgFolder?" is-active":""));t.type="button";t.setAttribute("role","tab");t.setAttribute("aria-selected",String(k===msgFolder));
+  if(k==="inbox"&&unreadLabel(snapshot?.messages))t.append(node("span",unreadLabel(snapshot.messages),"msg-count"));
+  t.addEventListener("click",()=>{msgFolder=k;msgOpen=null;msgNote="";msgList=null;loadMessages(false);});tabs.append(t);
+ }
+ const write=node("button",msgFolder==="alliance"?"Escribir a la alianza":"Redactar","msg-compose");write.type="button";write.addEventListener("click",()=>compose({}));tabs.append(write);
+ box.append(tabs);
+ if(msgNote){const n=node("p",msgNote,"msg-note");n.setAttribute("role","status");box.append(n);}
+ if(msgDraft){
+  const d=msgDraft,f=node("form",undefined,"msg-draft");f.noValidate=true;
+  f.append(node("small",d.channel==="alliance"?"TRANSMISIÓN A LA ALIANZA":"NUEVA TRANSMISIÓN","section-kicker"));
+  if(d.channel!=="alliance")f.append(draftField("Para (nombre del imperio)","msg-to",d.to,40));
+  f.append(draftField("Asunto","msg-subject",d.subject,MESSAGE_LIMITS.subject),draftField("Mensaje","msg-body",d.body,MESSAGE_LIMITS.body,true));
+  const chars=node("small",Array.from(d.body||"").length+" / "+MESSAGE_LIMITS.body,"msg-chars");chars.id="msg-count";f.append(chars);
+  if(d.error){const e=node("p",d.error,"msg-error");e.setAttribute("role","alert");f.append(e);}
+  const acts=node("div",undefined,"actions");const send=node("button",d.sending?"Transmitiendo…":"Enviar");send.type="submit";send.disabled=!!d.sending;
+  const cancel=node("button","Descartar");cancel.type="button";cancel.disabled=!!d.sending;cancel.addEventListener("click",()=>{msgDraft=null;renderMessages();});
+  acts.append(send,cancel);f.append(acts);f.addEventListener("submit",ev=>{ev.preventDefault();sendDraft();});
+  box.append(f);
+ }
+ if(msgLoading&&!msgList){box.append(node("p","Sintonizando el canal…","muted"));return;}
+ const list=msgList||[];
+ if(!list.length&&!msgLoading){box.append(node("p",msgFolder==="inbox"?"Sin transmisiones recibidas. Los imperios vecinos podrán escribirte por tu nombre.":msgFolder==="sent"?"Aún no has enviado ningún mensaje.":"El canal de la alianza está en silencio.","muted msg-empty"));}
+ const ul=node("ul",undefined,"msg-list");
+ for(const m of list){
+  const li=node("li",undefined,"msg-item"+(m.read?"":" is-unread")+(msgOpen===m.id?" is-open":""));
+  const head=node("button",undefined,"msg-head");head.type="button";head.setAttribute("aria-expanded",String(msgOpen===m.id));
+  const who=msgFolder==="sent"?"Para "+m.to:m.from;
+  head.append(node("span",m.read?"":"●","msg-dot"),node("strong",who,"msg-who"),node("span",m.subject,"msg-subject"),node("time",whenLabel(m.createdAt,snapshot?.server_time||new Date().toISOString()),"msg-when"));
+  head.addEventListener("click",()=>openMessage(m));li.append(head);
+  if(msgOpen===m.id){
+   const body=node("div",undefined,"msg-body");body.append(node("p",m.body,"msg-text"));
+   const acts=node("div",undefined,"actions");
+   if(msgFolder==="inbox"){
+    const re=node("button","Responder");re.type="button";re.addEventListener("click",()=>compose(replyDraft(m)));
+    const bl=node("button","Bloquear a "+m.from,"msg-danger");bl.type="button";bl.addEventListener("click",()=>messageAction({kind:"message_block",name:m.from,blocked:true},()=>{msgNote=m.from+" bloqueado: sus mensajes ya no te llegarán.";if(snapshot?.messages){snapshot.messages.blocked=[...(snapshot.messages.blocked||[]),m.from];}msgList=(msgList||[]).filter(x=>x.from!==m.from);}));
+    acts.append(re,bl);
+   }
+   if(msgFolder!=="alliance"){const del=node("button","Borrar");del.type="button";del.addEventListener("click",()=>messageAction({kind:"message_delete",id:m.id},()=>{msgList=(msgList||[]).filter(x=>x.id!==m.id);msgOpen=null;}));acts.append(del);}
+   body.append(acts);li.append(body);
+  }
+  ul.append(li);
+ }
+ box.append(ul);
+ if(msgMore){const more=node("button",msgLoading?"Cargando…":"Mensajes anteriores","msg-more");more.type="button";more.disabled=msgLoading;more.addEventListener("click",()=>loadMessages(true));box.append(more);}
+ const blocked=snapshot?.messages?.blocked||[];
+ if(blocked.length){
+  const det=node("details",undefined,"msg-blocked");det.append(node("summary","Imperios bloqueados ("+blocked.length+")"));
+  for(const name of blocked){const row=node("div",undefined,"msg-blocked-row");const un=node("button","Desbloquear");un.type="button";un.addEventListener("click",()=>messageAction({kind:"message_block",name,blocked:false},()=>{snapshot.messages.blocked=blocked.filter(x=>x!==name);msgNote=name+" desbloqueado.";}));row.append(node("span",name),un);det.append(row);}
+  box.append(det);
+ }
 }
 
 // ---------------------------------------------------------------- Portal en vivo (Alpha 1.6)
