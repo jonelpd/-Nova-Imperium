@@ -234,7 +234,7 @@ function renderSector(){
   const debris=debrisAt(target.orbit);if(debris){const tag=node("p","Escombros: "+fmt(debris.metal)+" metal · "+fmt(debris.cristal)+" cristal","debris-tag");card.append(tag);art.dataset.fxDebris=String(Number(debris.metal)+Number(debris.cristal));}
   const origin=selectedPlanet(),t={...target,galaxy:sector.galaxy,system:sector.system,debris};
   for(const kind of allowedMissions(origin,t,snapshot.research,features,roles())){
-   const b=node("button",missionLabels[kind]);b.type="button";b.disabled=busy;b.addEventListener("click",()=>prepareMission(kind,t));card.append(b);
+   const b=node("button",missionLabels[kind]);b.type="button";b.dataset.mission=kind;b.disabled=busy;b.addEventListener("click",()=>prepareMission(kind,t));card.append(b);
   }grid.append(card);
  }
  root.append(grid);

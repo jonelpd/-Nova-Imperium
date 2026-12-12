@@ -1,0 +1,201 @@
+/* Nova Imperium · Sistema visual del centro de mando (todo el juego online).
+   Capas: 1) atmósfera  2) marcos HUD  3) controles  4) componentes.
+   Se carga después de style.css y hud.css. Sin dependencias externas. */
+
+/* ===================== 1. Atmósfera ===================== */
+html{scrollbar-color:#2c8fb5 #04101b;scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#030c16}
+::-webkit-scrollbar-thumb{background:linear-gradient(#2a8fb4,#155a78);border:2px solid #030c16;border-radius:0}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(#45e3ff,#2a8fb4)}
+::selection{background:#ffd27a;color:#130c02}
+/* Líneas de exploración y viñeta: el jugador mira a través del cristal del puente */
+body::before{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;background:repeating-linear-gradient(180deg,#ffffff05 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,#000a 100%);mix-blend-mode:normal}
+.muted,small.muted,p.muted{color:#8db3c6!important}
+a{color:#7fe6ff}
+
+/* ===================== 2. Marcos HUD ===================== */
+/* Panel: cristal oscuro, borde fino y cuatro escuadras de luz en las esquinas */
+.panel:not(.access-panel):not(.galaxy-preview){
+ --b:#45e3ff;--l:18px;position:relative;border:1px solid #1b5571!important;border-radius:0!important;
+ background:
+  linear-gradient(var(--b),var(--b)) top left/var(--l) 2px no-repeat,linear-gradient(var(--b),var(--b)) top left/2px var(--l) no-repeat,
+  linear-gradient(var(--b),var(--b)) top right/var(--l) 2px no-repeat,linear-gradient(var(--b),var(--b)) top right/2px var(--l) no-repeat,
+  linear-gradient(var(--b),var(--b)) bottom left/var(--l) 2px no-repeat,linear-gradient(var(--b),var(--b)) bottom left/2px var(--l) no-repeat,
+  linear-gradient(#ffd27a,#ffd27a) bottom right/var(--l) 2px no-repeat,linear-gradient(#ffd27a,#ffd27a) bottom right/2px var(--l) no-repeat,
+  linear-gradient(155deg,#0b2033f0,#050e19f5 55%,#081a2bf2)!important;
+ box-shadow:0 0 0 1px #020910,0 18px 40px -22px #000,inset 0 1px 0 #45e3ff1f,inset 0 0 60px #45e3ff08}
+.panel .panel{--b:#2a9cc4;--l:12px}
+/* Títulos de sección: rombo + mayúsculas con resplandor */
+.panel h2,#lobby h2,.world-head h2{font-family:var(--hud-display)!important;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:clamp(17px,1.7vw,22px);color:#ecfcff;text-shadow:0 0 18px #45e3ff4d;display:flex;align-items:center;gap:12px}
+.panel h2::before,#lobby h2::before{content:"";flex:none;width:10px;height:10px;transform:rotate(45deg);background:linear-gradient(135deg,#ffd27a,#e49b2c);box-shadow:0 0 12px #ffb54a}
+.panel h3,.unit-group-title{font-family:var(--hud-display)!important;font-weight:600;text-transform:uppercase;letter-spacing:.14em;font-size:12.5px;color:#8fe6ff}
+#empire-title{font-size:clamp(20px,2.4vw,30px)!important;background:linear-gradient(180deg,#fff7e2,#ffd27a 55%,#e49b2c);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px #ff9d2a55)}
+#empire-title::before{background:#45e3ff;box-shadow:0 0 12px #45e3ff}
+#empire-meta,#snapshot{font-family:var(--hud-text);letter-spacing:.08em;text-transform:uppercase;font-size:12px;color:#9fdcf0}
+fieldset{border:1px solid #1d5873!important;border-radius:0!important;background:#03101b80;padding:16px!important}
+legend{font-family:var(--hud-display);font-weight:600;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#45e3ff;padding:0 10px;text-shadow:0 0 10px #45e3ff66}
+
+/* ===================== 3. Controles ===================== */
+/* Etiquetas de formulario */
+main label{font-family:var(--hud-display);font-weight:600;font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:#8fe6ff}
+main label input,main label select,main label textarea{font-family:var(--hud-text);letter-spacing:.02em;text-transform:none}
+/* Campos tipo consola */
+main input:not([type=checkbox]):not([type=radio]):not([type=range]),main select,main textarea{
+ font-family:var(--hud-text)!important;font-weight:600;font-size:15px;color:#f1fdff!important;
+ background:linear-gradient(180deg,#04121ff2,#071d2ef2)!important;border:1px solid #1d5873!important;border-bottom:2px solid #2f9fc4!important;border-radius:0!important;
+ clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));caret-color:#ffd27a;transition:border-color .2s,box-shadow .2s}
+main input:not([type=checkbox]):not([type=radio]):focus,main select:focus,main textarea:focus{outline:0!important;border-color:#45e3ff!important;border-bottom-color:#ffd27a!important;box-shadow:inset 0 0 22px #45e3ff26}
+main select{appearance:none;-webkit-appearance:none;padding-right:42px!important;cursor:pointer;
+ background:linear-gradient(135deg,transparent 50%,#45e3ff 50%) calc(100% - 18px) 50%/7px 7px no-repeat,linear-gradient(225deg,transparent 50%,#45e3ff 50%) calc(100% - 25px) 50%/7px 7px no-repeat,linear-gradient(180deg,#04121ff2,#071d2ef2)!important}
+main select option{background:#06182a;color:#eafcff}
+main input[type=number]{font-variant-numeric:tabular-nums}
+
+/* Botón secundario (por defecto): placa de cristal con contorno cian y esquinas biseladas */
+main button{position:relative;overflow:hidden;min-height:42px;padding:9px 18px;border:0!important;border-radius:0!important;
+ font-family:var(--hud-display)!important;font-weight:600;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#d9f8ff!important;
+ background:linear-gradient(160deg,#0d2d45,#061827)!important;box-shadow:inset 0 0 0 1px #2e95bb,inset 0 0 18px #45e3ff1c!important;
+ clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:transform .15s,box-shadow .2s,color .2s,filter .2s}
+main button::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;background:linear-gradient(100deg,transparent,#ffffff40,transparent);transform:skewX(-20deg);transition:left .5s ease;pointer-events:none}
+main button:not(:disabled):hover{color:#fff!important;box-shadow:inset 0 0 0 1px #45e3ff,inset 0 0 26px #45e3ff40!important;filter:drop-shadow(0 0 10px #45e3ff66);transform:translateY(-1px)}
+main button:not(:disabled):hover::after{left:130%}
+main button:not(:disabled):active{transform:translateY(0) scale(.985)}
+main button:focus-visible{outline:0!important;box-shadow:inset 0 0 0 2px #ffd27a,inset 0 0 22px #ffd27a40!important}
+main button:disabled{color:#6d8796!important;cursor:not-allowed;opacity:1!important;filter:none;
+ background:repeating-linear-gradient(135deg,#0a1b29 0 8px,#07141f 8px 16px)!important;box-shadow:inset 0 0 0 1px #1b3a4c!important}
+/* Botón principal: placa dorada (construir, fabricar, investigar, fundar, enviar) */
+main button[type=submit]:not(:disabled),#found-button:not(:disabled),.installation-card button:not(:disabled),.tile button:not(:disabled),.tutorial-go:not(:disabled),#retry-order:not(:disabled),.msg-compose:not(:disabled),.expedition-launch:not(:disabled){
+ color:#1a0f02!important;font-weight:800;background:linear-gradient(180deg,#fff0c8 0%,#ffd27a 40%,#e49b2c 100%)!important;box-shadow:inset 0 -2px 0 #9b5f12,inset 0 1px 0 #fff8e1!important;filter:drop-shadow(0 0 10px #ffb54a40)}
+main button[type=submit]:not(:disabled):hover,#found-button:not(:disabled):hover,.installation-card button:not(:disabled):hover,.tile button:not(:disabled):hover,.tutorial-go:not(:disabled):hover,#retry-order:not(:disabled):hover,.msg-compose:not(:disabled):hover,.expedition-launch:not(:disabled):hover{
+ color:#120900!important;box-shadow:inset 0 -2px 0 #9b5f12,inset 0 1px 0 #fff8e1!important;filter:drop-shadow(0 0 18px #ffc35acc)}
+#found-button{min-height:54px;font-size:14px;letter-spacing:.22em;width:100%;margin-top:16px}
+/* Botones de peligro */
+.msg-danger{color:#ffc2b8!important;box-shadow:inset 0 0 0 1px #b85a4e,inset 0 0 18px #ff5a4a1c!important}
+/* Los botones del acceso conservan su diseño propio (hud.css) */
+.access-form .actions button{clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+#signup{color:#dffaff!important}
+
+/* ===================== 4. Componentes ===================== */
+/* Selector de imperio */
+.empire-button{min-height:52px!important;font-size:12px!important;padding:10px 24px!important}
+
+/* Tarjetas de civilización */
+.race-grid{gap:14px!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.race{border:0!important;border-radius:0!important;background:#030b14!important;clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);box-shadow:inset 0 0 0 1px #1f5a78;transition:transform .25s,box-shadow .25s,filter .25s}
+.race img{transition:transform .6s,filter .4s;filter:saturate(.85) brightness(.85)}
+.race:hover{transform:translateY(-4px);box-shadow:inset 0 0 0 1px #45e3ff;filter:drop-shadow(0 0 16px #45e3ff40)}
+.race:hover img{transform:scale(1.04);filter:saturate(1) brightness(1)}
+.race:has(input:checked){box-shadow:inset 0 0 0 2px #ffd27a,inset 0 -80px 60px -40px #ffb54a40;filter:drop-shadow(0 0 22px #ffb54a66)}
+.race:has(input:checked) img{filter:saturate(1.1) brightness(1.05)}
+.race span{font-family:var(--hud-display);font-weight:800;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:#eafcff;background:linear-gradient(90deg,#071a2bf2,#030b14f2)!important;border-top:1px solid #1f5a78}
+.race:has(input:checked) span{color:#ffe1a1;border-top-color:#ffd27a;text-shadow:0 0 12px #ffb54a88}
+.race input{appearance:none;-webkit-appearance:none;width:18px!important;height:18px;border:1.5px solid #45e3ff;background:#030b14;transform:rotate(45deg);top:14px!important;right:14px!important;box-shadow:0 0 10px #45e3ff88}
+.race input:checked{background:#ffd27a;border-color:#ffd27a;box-shadow:0 0 14px #ffc05a,inset 0 0 0 3px #030b14}
+.race input:focus-visible{outline:2px solid #ffd27a;outline-offset:4px}
+
+/* Barra de secciones del imperio: pestañas holográficas */
+.command-nav{gap:8px!important;margin:16px 0!important}
+.command-nav a{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border:0!important;border-radius:0!important;
+ font-family:var(--hud-display);font-weight:600;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#cdf6ff!important;
+ background:linear-gradient(160deg,#0d2a40,#061420)!important;box-shadow:inset 0 0 0 1px #236f90,inset 0 -2px 0 #45e3ff55;
+ clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);transition:transform .15s,box-shadow .2s,color .2s}
+.command-nav a:hover{color:#fff!important;transform:translateY(-2px);box-shadow:inset 0 0 0 1px #45e3ff,inset 0 -3px 0 #ffd27a,inset 0 0 24px #45e3ff30}
+.nav-badge{font-family:var(--hud-display)!important;border-radius:0!important;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);padding:1px 8px!important;margin:0!important;animation:hud-badge 2.2s ease-in-out infinite}
+
+/* Cabecera del imperio */
+.command-head .actions{gap:10px}
+#live-toggle,.live-toggle{font-size:10px!important}
+
+/* Telemetría y recursos */
+.world-head{position:relative}
+.resource-hud{gap:12px!important}
+.resource-hud .tile{position:relative;border:0!important;border-radius:0!important;background:linear-gradient(160deg,#0a2236,#040f1a)!important;box-shadow:inset 0 0 0 1px #1f6080,inset 0 2px 0 #45e3ff66;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.resource-hud .tile strong{font-family:var(--hud-display)!important;font-weight:800;font-size:clamp(18px,1.9vw,26px)!important;letter-spacing:.04em;color:#ffe1a1!important;text-shadow:0 0 14px #ffb54a66;font-variant-numeric:tabular-nums}
+.resource-hud .tile img{filter:drop-shadow(0 0 10px #45e3ff88)}
+.resource-hud .tile progress,.resource-hud .tile meter{height:6px}
+
+/* Barras de progreso y medidores: neón */
+progress,meter{-webkit-appearance:none;appearance:none;height:8px;border:0;background:#03101b;box-shadow:inset 0 0 0 1px #1d5873}
+progress::-webkit-progress-bar{background:#03101b}
+progress::-webkit-progress-value{background:linear-gradient(90deg,#1b8fb6,#45e3ff 70%,#ffd27a);box-shadow:0 0 10px #45e3ff}
+progress::-moz-progress-bar{background:linear-gradient(90deg,#1b8fb6,#45e3ff 70%,#ffd27a)}
+meter::-webkit-meter-bar{background:#03101b;border:0;border-radius:0;height:8px}
+meter::-webkit-meter-optimum-value,meter::-webkit-meter-suboptimum-value,meter::-webkit-meter-even-less-good-value{background:linear-gradient(90deg,#c9862b,#ffd27a)!important;border-radius:0}
+
+/* Tarjetas genéricas (unidades, defensas, investigaciones) */
+.tile{position:relative;border:0!important;border-radius:0!important;background:linear-gradient(165deg,#0b2134f2,#040d17f7)!important;box-shadow:inset 0 0 0 1px #1d5571;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);transition:box-shadow .2s,transform .2s}
+.tile:hover{box-shadow:inset 0 0 0 1px #45e3ff,inset 0 0 30px #45e3ff14;transform:translateY(-2px)}
+.tile img{border-radius:0!important}
+.tile strong{font-family:var(--hud-display)!important;font-weight:800;letter-spacing:.04em;color:#ffe1a1!important;text-shadow:0 0 12px #ffb54a55;font-variant-numeric:tabular-nums}
+.tile b,.tile h3,.tile>span:first-child{font-family:var(--hud-display);letter-spacing:.06em}
+.tile input:not([type=checkbox]){min-height:40px;font-size:14px!important}
+
+/* Instalaciones */
+.installation-card{border:0!important;border-radius:0!important;background:linear-gradient(160deg,#0b2235,#040e18)!important;box-shadow:inset 0 0 0 1px #1f5d7b;clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);transition:transform .25s,box-shadow .25s}
+.installation-card:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px #45e3ff,0 0 0 0 transparent}
+.installation-card img{transition:transform .6s,filter .4s}
+.installation-card:hover img{transform:scale(1.04);filter:saturate(1.15) brightness(1.06)}
+.installation-card h3,.installation-card strong:first-child{font-family:var(--hud-display);text-transform:uppercase;letter-spacing:.1em}
+.installation-card button{width:calc(100% - 4px);min-height:46px!important;font-size:12px!important;letter-spacing:.2em}
+.level-tag{font-family:var(--hud-display)!important;font-weight:800!important;letter-spacing:.14em;text-transform:uppercase;border-radius:0!important;border:0!important;background:linear-gradient(90deg,#ffd27a,#e49b2c)!important;color:#1a0f02!important;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);padding-right:14px!important;box-shadow:0 0 14px #ffb54a88}
+
+/* Trabajos en curso */
+.job{border:0!important;border-radius:0!important;background:linear-gradient(90deg,#0d2a3ff2,#06141ff2)!important;box-shadow:inset 3px 0 0 #ffd27a,inset 0 0 0 1px #1d5571;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.job strong,.job b{font-family:var(--hud-display);letter-spacing:.08em;text-transform:uppercase;font-size:12px}
+
+/* Tutorial: órdenes de la capitana */
+.tutorial{--b:#ffd27a}
+.tutorial-progress span,.tutorial-progress i{border-radius:0!important}
+
+/* Avisos en vivo */
+.live-toast{border:0!important;border-radius:0!important;background:linear-gradient(150deg,#0c2a40f7,#040f1af7)!important;box-shadow:inset 3px 0 0 #45e3ff,inset 0 0 0 1px #236f90,0 14px 34px #000c!important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.live-toast strong{font-family:var(--hud-display);font-weight:800;font-size:12px!important;letter-spacing:.14em!important;text-transform:uppercase;color:#eafcff}
+.live-toast-close{min-height:0!important;clip-path:none!important;box-shadow:none!important;background:none!important}
+
+/* Mensajería */
+.msg-tab{clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px)!important}
+.msg-tab.is-active{color:#1a0f02!important;background:linear-gradient(180deg,#fff0c8,#ffd27a 45%,#e49b2c)!important;box-shadow:none!important}
+.msg-tab .msg-count{background:#45e3ff!important;color:#021019!important;border-radius:0!important}
+.msg-item{border:0!important;border-radius:0!important;box-shadow:inset 0 0 0 1px #1d5571;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.msg-item.is-unread{box-shadow:inset 3px 0 0 #ffd27a,inset 0 0 0 1px #2a7fa0}
+.msg-item.is-open{box-shadow:inset 3px 0 0 #45e3ff,inset 0 0 0 1px #45e3ff}
+.msg-head{clip-path:none!important;box-shadow:none!important;background:none!important;text-transform:none!important;letter-spacing:normal!important;font-family:var(--hud-text)!important;font-size:14px!important}
+.msg-head::after{display:none}
+.msg-who{font-family:var(--hud-display);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+.msg-draft{border:0!important;border-radius:0!important;box-shadow:inset 0 0 0 1px #2a7fa0,inset 0 0 30px #45e3ff12}
+
+/* Flotas en vuelo y mapa */
+.fleet-row{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);border-radius:0!important}
+.sector-card{border-radius:0!important;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+.sector-navigation{gap:10px}
+
+/* Informes de batalla y expediciones */
+.battle-report,.expedition-report,.moon-report{border-radius:0!important}
+
+@keyframes hud-badge{0%,100%{box-shadow:0 0 6px #ffd27a88}50%{box-shadow:0 0 16px #ffd27a}}
+@media(max-width:850px){.race-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){
+ .panel h2,#lobby h2{font-size:16px}
+ main button{font-size:10px;letter-spacing:.1em;padding:9px 12px}
+ .command-nav a{font-size:9.5px;letter-spacing:.08em;min-height:42px}
+ body::before{background:radial-gradient(ellipse at center,transparent 60%,#0008 100%)}
+}
+@media(prefers-reduced-motion:reduce){.nav-badge{animation:none}main button::after{display:none}}
+/* Ajustes: filas de flota legibles y formulario de sector alineado */
+main .fleet-row{font-family:var(--hud-text)!important;text-transform:none!important;letter-spacing:.02em!important;font-size:14px!important;font-weight:600}
+main .fleet-row .fleet-name{font-family:var(--hud-display);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase}
+main .fleet-row .fleet-time,main .fleet-row time{font-family:var(--hud-display);font-variant-numeric:tabular-nums}
+#sector-search{align-items:flex-end}
+#sector-search button{min-height:48px;margin-bottom:0}
+/* «En vivo»: su ::after muestra la cuenta atrás, no el destello */
+main .live-toggle{color:#9ff0c2!important;box-shadow:inset 0 0 0 1px #2f9f73,inset 0 0 18px #3dffa01f!important}
+main .live-toggle[aria-pressed="false"]{color:#a9b4bf!important;box-shadow:inset 0 0 0 1px #4d5d6b!important}
+main .live-toggle::after{position:static!important;display:inline;width:auto!important;left:auto!important;transform:none!important;background:none!important;font-family:var(--hud-text);font-size:10.5px;letter-spacing:.02em;text-transform:none;color:#7fbfa3}
+main .live-toggle[aria-pressed="false"]::after{content:none}
+/* Misiones en el mapa: reconocimiento y logística en cian, colonizar en oro, hostiles en rojo */
+main .tile button[data-mission]:not(:disabled){color:#d9f8ff!important;font-weight:600;background:linear-gradient(160deg,#0d2d45,#061827)!important;box-shadow:inset 0 0 0 1px #2e95bb,inset 0 0 18px #45e3ff1c!important;filter:none}
+main .tile button[data-mission]:not(:disabled):hover{color:#fff!important;box-shadow:inset 0 0 0 1px #45e3ff,inset 0 0 26px #45e3ff40!important;filter:drop-shadow(0 0 10px #45e3ff66)}
+main .tile button[data-mission=colonize]:not(:disabled){color:#1a0f02!important;font-weight:800;background:linear-gradient(180deg,#fff0c8,#ffd27a 40%,#e49b2c)!important;box-shadow:inset 0 -2px 0 #9b5f12!important}
+main .tile button[data-mission=attack]:not(:disabled),main .tile button[data-mission=conquer]:not(:disabled){color:#fff1ee!important;font-weight:800;background:linear-gradient(180deg,#d8463a,#8f1d18)!important;box-shadow:inset 0 -2px 0 #4d0c09,inset 0 1px 0 #ff9a8c!important}
+main .tile button[data-mission=attack]:not(:disabled):hover,main .tile button[data-mission=conquer]:not(:disabled):hover{filter:drop-shadow(0 0 16px #ff4a3acc)}
+/* Instalaciones lunares con el mismo marco */
+.moon-facility{border-radius:0!important;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
