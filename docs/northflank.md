@@ -54,3 +54,22 @@ La base privada se instaló desde el commit c547303 y le faltan 8 migraciones: `
    - activar `enabled:true` y comprobar la fundación, el tutorial y el portal en vivo desde el navegador.
 
 `deploy/upgrade-1.8.sql` se genera con `python3 deploy/build-upgrade.py` y no se edita a mano.
+
+### Estado tras la actualización (12-12-2026)
+- **Base de datos:** Alpha 1.8 aplicada a las 14:31 UTC con el trabajo manual `nova-db-upgrade`.
+  - Imagen oficial `postgres:16-alpine`. Descarga `deploy/upgrade-1.8.sql` del commit 80166a0, comprueba su SHA-256 (`58589e00…534f`) y lo aplica con `--single-transaction`.
+  - Verificación: 50.356 planetas, 88 unidades, universo cerrado y razas sin cambios.
+  - Las credenciales de administrador se inyectaron con un grupo de secretos restringido a ese trabajo, que se eliminó después. El trabajo queda creado sin credenciales para futuras migraciones: para reutilizarlo, cambiar el commit y la huella en su comando y volver a vincular las credenciales solo durante la ejecución.
+- **Código:** API y worker en `d97a06c` (PR #1). El usuario `nova` ya tiene carpeta personal, así que ha desaparecido el error «Control server … Permission denied».
+  - Prueba desde la consola de la API, con `nova_api`: `tutorial_status`, `moon_status`, `expedition_slots` y el catálogo responden.
+- **Copias de seguridad:**
+  - manuales: `antes-alpha-1-8` (dump) y `antes-alpha-1-8-disco` (disco completo);
+  - programadas: dump los domingos y disco los miércoles, ambas a las 04:00 UTC y conservadas 28 días.
+
+  El plan gratuito no permite copias diarias.
+- **Comprobación de salud:** liveness HTTP `/health` en el puerto 8080 (margen inicial de 20 s, cada 30 s, 5 s de espera, 3 fallos). `/health` no consulta la base, así que una caída de la base no reinicia la API.
+- **Pendiente para abrir la alpha:**
+  - puerto 8080 de la API en Public, porque hoy está en Private;
+  - `NOVA_ALPHA_ALLOWED_USERS` con el UUID de cada jugador invitado;
+  - universo `open` y razas habilitadas;
+  - `online/config.mjs` con `enabled:true` y la URL pública de la API.
