@@ -5,10 +5,14 @@ import config from "../online/config.mjs";
 const good={enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};
 const eid="00000000-0000-4000-8000-000000000101";
 const response=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
-test("default closed, reject secrets, insecure URL and path",()=>{
- assert.equal(configReady(config),false);
+test("published config is safe; reject secrets, insecure URL and path",()=>{
+ // Alpha privada abierta (12-12-2026): la config publicada debe ser válida y solo pública.
+ assert.equal(configReady(config),config.enabled===true);
+ assert.equal(config.registrationEnabled,false);
+ assert.doesNotMatch(JSON.stringify(config),/sb_secret_|service_role|postgres(ql)?:\/\//);
+ assert.equal(configReady({...config,enabled:false}),false);
  for(const c of [{...good,authUrl:"http://example.invalid"},{...good,apiUrl:"https://u:p@api.example.invalid"},{...good,publishableKey:"sb_secret_test"},{...good,apiUrl:"https://api.example.invalid/v1"}])assert.equal(configReady(c),false);
- assert.throws(()=>createClient(config));
+ assert.throws(()=>createClient({...config,enabled:false}));
 });
 test("login, own empire, foundation, state and logout; separate auth and game credentials",async()=>{
  const calls=[];const c=createClient(good,async(url,opt)=>{calls.push([url,opt]);if(url.includes("/token?"))return response({access_token:"test-access",expires_in:3600,user:{email_confirmed_at:"2026-01-01"}});if(url.includes("/logout"))return response(null,204);return response({empire:{empire_id:eid}});});

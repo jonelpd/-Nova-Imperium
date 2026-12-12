@@ -8,8 +8,11 @@ try{
   const errors=[],bad=[];page.on("pageerror",e=>errors.push(String(e)));page.on("response",r=>{if(r.status()>=400)bad.push(r.url())});
   const url="http://127.0.0.1:8765/online.html";
   await page.goto(url,{waitUntil:"networkidle"});
-  assert.match(await page.locator("#status").innerText(),/aún no conectado/);
-  assert.ok(await page.locator("#signin").isDisabled());
+  // Con la config publicada: alpha cerrada («aún no conectado», acceso bloqueado) o abierta por invitación
+  // («Acceso online preparado», inicio de sesión activo). El alta de cuentas nuevas sigue siempre cerrada.
+  const openAlpha=/Acceso online preparado/.test(await page.locator("#status").innerText());
+  assert.match(await page.locator("#status").innerText(),openAlpha?/Acceso online preparado/:/aún no conectado/);
+  assert.equal(await page.locator("#signin").isDisabled(),!openAlpha);
   assert.ok(await page.locator("#signup").isDisabled());
   await page.locator(".access-visual img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".showcase-grid figure").count(),4);
@@ -19,7 +22,7 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-access-"+width+".png",fullPage:true});
   // Only test routes are intercepted. No external service or real credentials.
-  await page.route("**/online/config.mjs",r=>r.fulfill({contentType:"text/javascript",body:'export default {enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};'}));
+  await page.route("**/online/config.mjs*",r=>r.fulfill({contentType:"text/javascript",body:'export default {enabled:true,authUrl:"https://auth.example.invalid",apiUrl:"https://api.example.invalid",publishableKey:"sb_publishable_test"};'}));
   const planet={planetId:"1",type:"Terrestre",homeworld:true,galaxy:1,system:1,orbit:3,resources:{metal:5000,cristal:2500,hidrogeno:1000},productionPerHour:{metal:120,cristal:80,hidrogeno:40},storageCapacity:100000,energy:{generated:100,demand:60},buildings:{metal:1,cristal:1,hidrogeno:1,solar:1},inventory:{}};
   const responses={"/v1/universes":{universes:[{id:1,name:"Alpha"}]},"/v1/races":{races:[{id:"aster"}]},"/v1/me/empires":{empires:[{empire_id:id,name:"Imperio de prueba",race_id:"aster",universe_id:1}]},"/v1/catalog":{units:[],technologies:[]},"/v1/features":{pvp:false,conquest:false},"/v1/universes/1/sectors/1/1":{planets:[{planetId:"2",orbit:4,type:"Helado",status:"free",explored:false},{planetId:"1",orbit:3,type:"Terrestre",status:"own",explored:true}]},"/v1/universes/1/sectors/1/2":{planets:[]},["/v1/empires/"+id+"/state"]:{empire:{name:"Imperio de prueba",race_id:"aster",universe_id:1,server_time:new Date().toISOString(),planets:[planet],research:{}}}};
   const sent=[];
