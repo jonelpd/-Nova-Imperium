@@ -75,3 +75,12 @@ La base privada se instaló desde el commit c547303 y le faltan 8 migraciones: `
   - Puerto 8080 de la API en Public: https://p01--nova-imperium-api--86z47ffppxgs.code.run (`/health` responde 200 y `/v1/me/empires` sin sesión responde 401).
   - `online/config.mjs` con `enabled:true`; el alta de cuentas sigue cerrada. Portal: https://jonelpd.github.io/-Nova-Imperium/online.html
   - Para cerrar de nuevo, basta con cualquiera de estas acciones: puerto en Private, `enabled:false` o vaciar el grupo `nova-alpha-access` (la API rechaza a todo el mundo si la lista no tiene ningún UUID).
+
+## Actualización a Alpha 2.0 (mensajería)
+1. Copia de seguridad manual del addon (`antes-alpha-2-0`).
+2. Ejecutar el job `nova-db-upgrade` con las credenciales de administrador temporales (mismo patrón que la 1.8) y el comando
+   `psql -X -v ON_ERROR_STOP=1 --single-transaction -d nova_imperium -f upgrade-2.0.sql`, verificando antes el SHA256 que imprime `deploy/build-upgrade-2.0.py`.
+3. Comprobar el aviso final `Alpha 2.0 aplicada: …` (mismos planetas, imperios, universos y razas que antes) y retirar las credenciales.
+4. Solo entonces fusionar la rama en `main` para que Northflank reconstruya la API y el worker.
+
+Si el paso 2 falla, la transacción se revierte entera: la API actual sigue funcionando sin cambios.

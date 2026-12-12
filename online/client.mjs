@@ -57,6 +57,7 @@ export function createClient(config,fetcher=globalThis.fetch){
     ownAlliance:e=>call(socialPath("empires",e,"alliance")),
     diplomacy:e=>call(socialPath("empires",e,"diplomacy")),
     sector:(u,g,s)=>call(sectorPath(u,g,s)),
+    messages:(id,folder,before)=>{if(!["inbox","sent","alliance"].includes(folder)||(before!=null&&!/^[1-9][0-9]{0,18}$/.test(before)))throw new Error("Invalid folder");return call("/v1/empires/"+uuid(id)+"/messages?folder="+folder+(before?"&before="+before:""));},
     command:(id,body)=>call("/v1/empires/"+uuid(id)+"/commands",validateOrder(body))
   });
 }

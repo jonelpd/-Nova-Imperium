@@ -30,6 +30,7 @@ try{
    const u=new URL(r.request().url()),headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
    if(r.request().method()==="OPTIONS")return r.fulfill({status:204,headers});
    if(u.pathname.endsWith("/commands")){sent.push(r.request().postDataJSON());if(sent.length===1)return r.abort("failed");return r.fulfill({json:{ok:true},headers});}
+   if(u.pathname==="/v1/empires/"+id+"/messages"){assert.match(u.search,/^\?folder=(inbox|sent|alliance)$/);return r.fulfill({json:{folder:"inbox",hasAlliance:false,messages:[]},headers});}
    const body=u.hostname==="auth.example.invalid"?{access_token:"test-only-token",expires_in:3600,user:{email_confirmed_at:"2026-01-01"}}:responses[u.pathname];
    assert.ok(body,"unexpected request "+u.pathname);
    await r.fulfill({json:body,headers});
