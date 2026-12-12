@@ -20,7 +20,7 @@ def discover(conn, excluded, limit):
     conn.execute("SET LOCAL ROLE nova_event_scan")
     return conn.execute("""SELECT ev.empire_id,e.account_id,min(ev.due_at) AS first_due
        FROM nova.events ev JOIN nova.empires e ON e.id=ev.empire_id AND e.universe_id=ev.universe_id
-       WHERE ev.kind IN ('build','research','manufacture','transport_arrival','transport_return','colonize_arrival','colonize_return','spy_arrival','spy_return','attack_return') AND ev.completed_at IS NULL AND ev.due_at<=statement_timestamp()
+       WHERE ev.kind IN ('build','research','manufacture','transport_arrival','transport_return','colonize_arrival','colonize_return','spy_arrival','spy_return','attack_return','recycle_arrival','recycle_return','expedition_event','expedition_return') AND ev.completed_at IS NULL AND ev.due_at<=statement_timestamp()
        AND NOT (ev.empire_id=ANY(%s::uuid[]))
        GROUP BY ev.empire_id,e.account_id ORDER BY min(ev.due_at),ev.empire_id LIMIT %s""",(list(excluded),limit)).fetchall()
 

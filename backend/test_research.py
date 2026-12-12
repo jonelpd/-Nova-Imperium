@@ -43,7 +43,11 @@ class ResearchTests(unittest.TestCase):
         p=data["empire"]["planets"][0]
         self.assertEqual(Decimal(p["energy"]["generated"]),125)
         self.assertTrue(Decimal(2408)<=Decimal(p["resources"]["metal"])<Decimal(2411),p)
-        self.assertEqual(request("POST",path,"alice",{**body,"requestId":str(uuid.uuid4())})[0],409)
+        # Alpha 1.3: una tecnología investigada puede subir de nivel (coste ×2, nivel objetivo 2).
+        status,data=request("POST",path,"alice",{**body,"requestId":str(uuid.uuid4())})
+        self.assertEqual(status,200,data)
+        self.assertEqual(data["research"]["targetLevel"],2)
+        self.assertEqual(data["research"]["cost"],{"metal":"700","cristal":"500","hidrogeno":"0"})
         with psycopg.connect(URL) as c:
             self.assertEqual(c.execute("SELECT count(*) FROM nova.tech_catalog").fetchone()[0],11)
 if __name__=="__main__":

@@ -21,7 +21,7 @@ class ExpansionRankingTests(unittest.TestCase):
             c.execute("UPDATE nova.npc_schedule SET next_at=now()+interval '1 day' WHERE universe_id=%s",(u,))
             c.execute("UPDATE nova.npc_schedule SET next_at=now() WHERE empire_id=%s",(e,))
             c.execute("INSERT INTO nova.research VALUES(%s,'propulsion',1)",(e,))
-            c.execute("INSERT INTO nova.inventory VALUES(%s,'arca',1)",(p,))
+            c.execute("INSERT INTO nova.inventory VALUES(%s,'espora-colonial',1)",(p,))  # colonizadora Khar'Zul
             c.execute("UPDATE nova.buildings SET level=0 WHERE planet_id=%s AND building_id='solar'",(p,))
         status,human=request("POST","/v1/empires","alice",{"universeId":u,"raceId":"aster","name":"Human rank"})
         self.assertEqual(status,200,human)
@@ -42,7 +42,7 @@ class ExpansionRankingTests(unittest.TestCase):
         entry=next(x for x in before["entries"] if x["raceId"]=="kharzul")
         self.assertTrue(entry["npc"])
         # 500 planet + 300 building levels + 150 research + 16 ark.
-        self.assertEqual(entry["score"],"966")
+        self.assertEqual(entry["score"],"961")  # incluye la Espora colonial (colonizadora Khar'Zul)
         self.assertEqual(set(entry),{"position","name","raceId","npc","score"})
         self.assertEqual(next(x for x in before["entries"] if x["name"]=="Human rank")["score"],"900")
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -51,7 +51,7 @@ class ExpansionRankingTests(unittest.TestCase):
             m=c.execute("SELECT mission_id,target_id FROM nova.colonizations WHERE empire_id=%s",(e,)).fetchone()
             self.assertIsNotNone(m)
             self.assertEqual(c.execute("SELECT count(*) FROM nova.commands WHERE empire_id=%s",(e,)).fetchone()[0],1)
-            self.assertEqual(c.execute("SELECT quantity FROM nova.inventory WHERE planet_id=%s AND unit_id='arca'",(p,)).fetchone()[0],0)
+            self.assertEqual(c.execute("SELECT quantity FROM nova.inventory WHERE planet_id=%s AND unit_id='espora-colonial'",(p,)).fetchone()[0],0)
             self.assertEqual(c.execute("SELECT hydrogen FROM nova.economy WHERE planet_id=%s",(p,)).fetchone()[0],850)
             c.execute("UPDATE nova.ranking_meta SET snapshot_at=now()-interval '6 minutes' WHERE universe_id=%s",(u,))
         self.assertTrue(refresh())

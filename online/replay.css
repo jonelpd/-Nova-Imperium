@@ -1,0 +1,93 @@
+/* Nova Imperium · Repetición de batalla (Alpha 1.2) */
+html.replay-open{overflow:hidden}
+.replay{--gold:#e8c581;--line:#2e5a74;position:fixed;inset:0;z-index:10000;display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr) minmax(190px,250px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"head head head" "att stage def" "ctl ctl ctl";gap:10px;padding:12px;background:#01040a radial-gradient(ellipse at 50% 40%,#0a1a2e,#01040a 70%);color:#e3edf8;font:14px system-ui,sans-serif;animation:replay-in .35s ease-out}
+@keyframes replay-in{from{opacity:0;transform:scale(1.02)}}
+.replay-head{grid-area:head;display:flex;align-items:center;gap:16px;min-width:0}
+.replay-titles{min-width:0;flex:1}
+.replay-titles small{color:#7eddf4;letter-spacing:3px;font-size:11px}
+.replay-titles h2{margin:2px 0 0;font-size:clamp(18px,2.4vw,26px);color:var(--gold);letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.replay-rounds{display:flex;gap:6px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.replay button{font:inherit;cursor:pointer;border:1px solid #3d6f8e;background:linear-gradient(#143550,#08192a);color:#ecf3ff;border-radius:7px;min-width:44px;min-height:44px;padding:6px 10px}
+.replay button:hover:not(:disabled){border-color:#72eaff;box-shadow:0 0 10px #35d4ff55}
+.replay button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.replay button:disabled{opacity:.4;cursor:default}
+.replay-rounds button{min-width:38px;min-height:38px;padding:4px;border-radius:50%;font-weight:700;color:#9fb7cc}
+.replay-rounds button.is-past{border-color:#5e7f99;color:#dfe9f3;background:#183049}
+.replay-rounds button.is-current{border-color:var(--gold);color:#1b1305;background:var(--gold);box-shadow:0 0 14px #e8c58199}
+.replay-rounds .is-result{color:var(--gold)}
+.replay-close{font-size:18px}
+.replay-stage{grid-area:stage;position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.replay-stage canvas{display:block;border:1px solid var(--line);border-radius:10px;background:#02050b;box-shadow:0 0 40px #000a}
+.replay-banner{position:absolute;left:50%;top:14%;transform:translate(-50%,-10px);opacity:0;pointer-events:none;text-align:center;text-shadow:0 2px 12px #000;transition:opacity .4s,transform .4s}
+.replay-banner.is-round{font-size:clamp(18px,3vw,34px);letter-spacing:10px;font-weight:800;color:#f5e3bd}
+.replay-banner.is-round.is-on{animation:replay-round 1.6s ease-out forwards}
+@keyframes replay-round{0%{opacity:0;transform:translate(-50%,-14px);letter-spacing:24px}20%,65%{opacity:1;transform:translate(-50%,0);letter-spacing:10px}100%{opacity:0;transform:translate(-50%,4px)}}
+.replay-banner.is-result{top:50%;display:flex;flex-direction:column;gap:8px;align-items:center;padding:22px 34px;border-radius:12px;background:#030b16d9;border:1px solid var(--gold);box-shadow:0 0 50px #000,0 0 30px #e8c58133}
+.replay-banner.is-result.is-on{opacity:1;transform:translate(-50%,-50%)}
+.replay-banner.is-result strong{font-size:clamp(26px,5vw,54px);letter-spacing:8px;color:var(--gold);text-transform:uppercase}
+.replay-banner.is-loss{border-color:#ff7a6b}.replay-banner.is-loss strong{color:#ff9a8b}
+.replay-banner.is-draw strong{color:#b9e5ff}
+.replay-banner span{font-size:15px;color:#d5e3ef}
+.replay-banner .replay-loot{color:#f1d196;font-weight:650}
+.replay-side{min-width:0;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:12px;background:linear-gradient(160deg,#0d2133ee,#050f1bee)}
+.replay-side.is-attacker{grid-area:att}.replay-side.is-defender{grid-area:def}
+.replay-side[data-race="aster"]{--race:#5fb4ff}.replay-side[data-race="veyrathi"]{--race:#c79bff}.replay-side[data-race="kharzul"]{--race:#ffb347}.replay-side[data-race="nexari"]{--race:#3ff6e0}
+.replay-side{border-top:3px solid var(--race,#5fb4ff)}
+.replay-side h3{margin:0;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#9fc3db}
+.replay-race{margin:2px 0 10px;font-size:20px;font-weight:750;color:var(--race,#fff)}
+.replay-side ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.replay-side li{display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:9px;align-items:center;transition:opacity .4s}
+.replay-thumb{grid-row:1/4;width:56px;height:32px;object-fit:cover;border-radius:5px;border:1px solid #2c4a62;background:#050b14}
+.replay-name{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.replay-count{font-size:12px;color:#b5c8d8;font-variant-numeric:tabular-nums}
+.replay-bar{display:block;height:4px;border-radius:2px;background:#1b2f42;overflow:hidden}
+.replay-bar span{display:block;height:100%;width:100%;background:var(--race,#5fb4ff);transition:width .6s ease-out}
+.replay-side li.is-lost{opacity:.38}.replay-side li.is-lost .replay-name{text-decoration:line-through}
+.replay-empty{color:#9fb0c0;font-size:13px}
+.replay-controls{grid-area:ctl;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.replay-controls button{min-width:52px;font-size:16px}
+.replay-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:900px){
+ .replay{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"head head" "stage stage" "ctl ctl" "att def";overflow:auto;padding:8px;gap:8px}
+ .replay-stage{aspect-ratio:16/9}
+ .replay-head{flex-wrap:wrap}
+ .replay-titles{flex:1 1 calc(100% - 60px);order:0}
+ .replay-close{order:1}
+ .replay-rounds{order:2;flex:1 1 100%}
+ .replay-titles h2{white-space:normal}
+ .replay-side{padding:8px}
+ .replay-thumb{width:44px;height:26px}.replay-side li{grid-template-columns:44px minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){.replay,.replay-banner{animation:none!important;transition:none!important}}
+
+/* Tarjeta de informe de batalla en el portal */
+.battle-report{border:1px solid #367b9b;border-radius:10px;padding:14px;margin:10px 0;background:linear-gradient(140deg,#0f2a3dcc,#06141fcc)}
+.battle-report header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.battle-report h4{margin:0;font-size:18px;letter-spacing:1px}
+.battle-report .tone-win{color:#8fdfb7}.battle-report .tone-loss{color:#ff9a8b}.battle-report .tone-draw{color:#b9e5ff}
+.battle-report time{color:#9fb7cc;font-size:12px}
+.battle-report .battle-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+.battle-report .battle-sides div{min-width:0}
+.battle-report .battle-sides strong{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9fc3db;margin-bottom:4px}
+.battle-report .battle-sides p{margin:2px 0;font-size:13px;overflow-wrap:anywhere}
+.battle-report .battle-loot{color:#f1d196;font-size:13px;margin:6px 0}
+.battle-report .replay-open-button{color:#1b1305;background:linear-gradient(#f3d79c,#c9a25b);border-color:#e8c581;font-weight:750;min-height:44px}
+@media(max-width:600px){.battle-report .battle-sides{grid-template-columns:1fr}}
+
+/* Página de demostración (combate.html) */
+.replay-demo{max-width:1120px;margin:auto;padding:28px 20px;color:#e3edf8;font:15px system-ui,sans-serif}
+.replay-demo h1{color:#e8c581;letter-spacing:4px;font-size:clamp(26px,5vw,40px);margin:6px 0}
+.replay-demo>p{color:#b6cadd;max-width:760px;line-height:1.55}
+.replay-demo a{color:#b9e5ff}
+.demo-battles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:20px}
+.demo-battle{border:1px solid #367b9b;border-radius:12px;overflow:hidden;background:linear-gradient(155deg,#10283a,#081521);display:flex;flex-direction:column}
+.demo-battle .demo-art{display:grid;grid-template-columns:1fr 1fr;aspect-ratio:16/7;position:relative}
+.demo-battle .demo-art img{width:100%;height:100%;object-fit:cover;display:block}
+.demo-battle .demo-art span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:900;font-size:22px;color:#e8c581;text-shadow:0 0 10px #000,0 0 20px #000;letter-spacing:2px}
+.demo-battle div.demo-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.demo-battle h2{margin:0;font-size:19px}
+.demo-battle p{margin:0;color:#b5c5d3;font-size:13px}
+.demo-battle button{margin-top:auto;font:inherit;font-weight:750;cursor:pointer;min-height:46px;border-radius:8px;color:#1b1305;background:linear-gradient(#f3d79c,#c9a25b);border:1px solid #e8c581}
+.demo-battle button:focus-visible{outline:2px solid #b9e5ff;outline-offset:3px}
+/* Aislamiento frente a los estilos globales de header/footer del portal */
+.replay .replay-head,.replay .replay-controls{max-width:none;margin:0;padding:0;border:0;font-size:inherit;color:inherit}

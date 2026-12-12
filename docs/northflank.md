@@ -36,3 +36,21 @@ La salida del instalador ejecutado por el propietario confirma 50.356 planetas y
 - Evidencia del propietario: API desplegada, variables Auth presentes, token inválido 401; una cuenta NovaRise válida inició sesión, consultó /v1/me/empires (0) y cerró sesión. Consulta: universo alpha-privada cerrado, cuatro razas deshabilitadas y 8.451 mundos terrestres libres. Prueba transaccional SQL con dos identidades ficticias: recursos iniciales, cuatro edificios, idempotencia, planetas distintos y aislamiento de lectura correctos; ROLLBACK confirmado, universo cerrado. No consta un imperio permanente.
 - Decisión del propietario: priorizar experiencia real desde navegador. Se añade control de acceso Alpha mediante NOVA_ALPHA_ALLOWED_USERS (UUID de cuentas verificadas, separados por comas), después de verificar sesión y antes de conectar a PostgreSQL. En Northflank (NF_PROJECT_ID presente) la ausencia de lista bloquea las rutas autenticadas; configurar el UID autorizado antes de usar la API. /health y OPTIONS permanecen accesibles según CORS. Registro oculto en la interfaz, sin alterar ajustes Auth compartidos. El control de lista no sustituye limitación de tráfico ni revocación de credenciales.
 - Mantener puerto 8080 privado y config online disabled hasta confirmar revocación de tokens expuestos, revisar protección contra abuso y verificar despliegue y lista de acceso. Próximo: seleccionar cuenta autorizada, confirmar endpoint HTTPS de Northflank y activar interfaz; habilitar universo/razas para testers solo tras comprobar el control, con base/worker privados y funciones competitivas desactivadas. Probar fundación desde navegador, construcción, persistencia y resolución worker. No se ha modificado Northflank, Supabase ni la base de producción. Las nuevas pruebas se añaden a CI; no afirmar éxito hasta consultar resultados.
+
+## Actualización a Alpha 1.8 (portal en vivo, tutorial, expediciones, lunas…)
+La base privada se instaló desde el commit c547303 y le faltan 8 migraciones: `fleet-view`, `debris`, `races-units`, `races-tiers`, `research-levels`, `expeditions`, `tutorial` y `moons`. El código nuevo de la API y del worker las necesita, así que el orden es obligatorio:
+
+1. **Base primero.** Con el túnel abierto, ejecutar `deploy/upgrade-northflank-windows.ps1 -Commit <sha>`. El script:
+   - comprueba el estado de la base;
+   - hace un `pg_dump` verificado en `Documentos\NovaImperium-backups`;
+   - pide escribir ACTUALIZAR;
+   - aplica `deploy/upgrade-1.8.sql` en una sola transacción.
+
+   La transacción se niega a ejecutarse si alguna migración ya está aplicada, y comprueba al final que planetas, imperios, universos y razas no han cambiado. Ensayada sobre una copia de la instalación c547303 con el universo sembrado (50.356 planetas): aplica en un solo paso, la segunda ejecución se bloquea sin cambios, y `nova_api` y `nova_worker` funcionan después.
+2. **Código después.** Fusionar la rama `alpha-1.8` en `main`: Northflank reconstruye `nova-imperium-api` y `nova-imperium-worker` (Dockerfiles sin cambios). Comprobar Running 1/1 y GET /health.
+3. **Apertura (pendiente de decisión del propietario).** `online/config.mjs` sigue con `enabled:false`, el universo sigue `closed` y las razas deshabilitadas. Para la alpha por invitación:
+   - poner el UUID de tu cuenta NovaRise en `NOVA_ALPHA_ALLOWED_USERS`;
+   - abrir el universo y habilitar las razas solo para esa prueba;
+   - activar `enabled:true` y comprobar la fundación, el tutorial y el portal en vivo desde el navegador.
+
+`deploy/upgrade-1.8.sql` se genera con `python3 deploy/build-upgrade.py` y no se edita a mano.

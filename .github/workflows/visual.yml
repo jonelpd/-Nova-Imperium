@@ -8,6 +8,11 @@ on:
       - 'tests/online-visual.mjs'
       - 'assets/**'
       - 'tests/visual-smoke.mjs'
+      - 'tests/fx-smoke.mjs'
+      - 'tests/replay-smoke.mjs'
+      - 'combate.html'
+      - 'online/replay*'
+      - 'razas.html'
       - '.github/workflows/visual.yml'
   workflow_dispatch:
 permissions:
@@ -33,6 +38,8 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8765/ >/dev/null
           node tests/visual-smoke.mjs
+          node tests/fx-smoke.mjs
+          node tests/replay-smoke.mjs
           node tests/online-visual.mjs
       - name: Save real browser screenshots
         if: always()

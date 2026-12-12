@@ -61,7 +61,7 @@ class ShipyardTests(unittest.TestCase):
         with psycopg.connect(URL) as c:
             self.assertEqual(dict(c.execute("SELECT unit_id,quantity FROM nova.inventory WHERE planet_id=%s",(pid,)).fetchall()),{"carguero":3,"torreta":2})
             self.assertEqual(c.execute("SELECT count(*) FROM nova.commands WHERE empire_id=%s",(eid,)).fetchone()[0],3)
-            self.assertEqual(c.execute("SELECT count(*) FROM nova.unit_catalog").fetchone()[0],7)
+            self.assertEqual(c.execute("SELECT count(*) FROM nova.unit_catalog").fetchone()[0],88)
         with psycopg.connect(URL,row_factory=dict_row) as c:
             c.execute("SET LOCAL ROLE nova_onboarding")
             c.execute("SELECT set_config('nova.account_id',%s,true)",("00000000-0000-4000-8000-000000000102",))

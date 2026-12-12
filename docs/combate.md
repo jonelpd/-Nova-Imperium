@@ -14,3 +14,12 @@ Instalar loot.sql después de attacks.sql. Victoria con cargueros supervivientes
 
 ## Alpha 0.9.5
 Instalar conquest.sql tras loot.sql. POST commands kind=conquer con los mismos campos que attack; exige ambas banderas de lanzamiento y al menos una fragata. Una victoria con fragata superviviente puede transferir únicamente una colonia no natal sin operaciones pendientes vinculadas; no se saquea. Se liquidan recursos con tasas antiguas antes de transferir propietario y edificios. Investigación no se transfiere; flota vuelve. Si se bloquea captura, las bajas de batalla se mantienen y no se modifica propiedad. Informe conquest: not_requested, cancelled, military_requirements, protected_target, pending_operations o captured. No cancelar eventos existentes de otros imperios; todavía no hay conquista de planetas con operaciones pendientes ni guarnición permanente. Mantener ambas banderas apagadas en producción hasta auditoría y pruebas de carga.
+
+## Alpha 1.0.8 · Campos de escombros y recicladores
+Instalar `debris.sql` tras `fleet-view.sql`.
+- Cada batalla resuelta (no cancelada) deja en las coordenadas del objetivo el **30 % del metal y cristal** de las **naves** destruidas de ambos bandos; las defensas no generan escombros. El cálculo se hace en un disparador sobre el informe de combate a partir de las pérdidas autoritativas del motor; ambos informes incluyen `debris`.
+- `nova.debris_fields` es de lectura pública (vista de sector: `debris: [{orbit, metal, cristal}]`). Solo funciones de confianza la modifican.
+- Nueva nave **reciclador** (astillero 2; propulsión + ingeniería; 1.000 M / 600 C / 200 H; 30 s; ataque 1, casco 160, escudo 10; carga 2.000). También está en `combat.py`.
+- Misión `recycle` (`planetId`, `targetId`, `quantity`): requiere escombros en las coordenadas del objetivo; viaja un 40 % más lento que un carguero. Al llegar recoge hasta la mitad de la capacidad en metal, el resto en cristal y completa con metal si sobra. Al volver descarga en el planeta de origen; si el almacén está lleno queda `holding` y se descarga con `unload_recycle` (idempotente).
+- `collect_debris` solo actúa para una misión propia en fase de ida y exactamente a su hora de llegada (no se puede vaciar un campo llamando a la función directamente).
+- Prueba: `backend/test_debris.py`.

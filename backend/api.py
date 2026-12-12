@@ -11,6 +11,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 import psycopg
 from psycopg.rows import dict_row
+from race_catalog import CAT as RACE_CAT,ROLES as RACE_ROLES,MILITARY as RACE_MILITARY
+# Identificadores de naves y defensas de todas las razas; el servidor comprueba que sean de la raza del imperio.
+UNIT_IDS=tuple(u[0] for units in RACE_CAT.values() for u in units)
+# Naves que pueden formar parte de una flota militar: los 10 escalones militares y la nave de carga de cada raza.
+FLEET_IDS=frozenset(u[0] for units in RACE_CAT.values() for role,u in zip(RACE_ROLES,units) if role in RACE_MILITARY or role=="carga")
 from psycopg.types.json import Jsonb
 
 log = logging.getLogger(__name__)
@@ -99,6 +104,7 @@ def validate_found(body):
         raise ApiError(400, "Nombre inválido")
     return universe, race, name
 
+
 def own_empires(conn, account):
     return conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,p.id AS planet_id,
     p.galaxy,p.system_no,p.orbit,e.protection_until
@@ -112,11 +118,26 @@ def empire_state(conn, account, empire_id):
     # The lock and cutoff remain in effect for the entire snapshot transaction.
     row=conn.execute("""SELECT e.id AS empire_id,e.name,e.race_id,e.universe_id,
       e.protection_until,%s::timestamptz AS server_time,
-      COALESCE((SELECT jsonb_agg((to_jsonb(m) - 'empire_id' - 'universe_id' - 'defender_id') || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text) ORDER BY m.arrive_at,m.mission_id) FROM nova.attacks m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS attacks,
-      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text) ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
+      COALESCE((SELECT jsonb_agg((to_jsonb(m) - 'empire_id' - 'universe_id' - 'defender_id') || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=m.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=m.target_id)) ORDER BY m.arrive_at,m.mission_id) FROM nova.attacks m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS attacks,
+      COALESCE((SELECT jsonb_agg(to_jsonb(m) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',m.origin_id::text,'target_id',m.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=m.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=m.target_id)) ORDER BY m.arrive_at,m.mission_id) FROM nova.spy_missions m WHERE m.empire_id=e.id AND m.phase<>'done'),'[]'::jsonb) AS spy_missions,
+      -- Flotas hostiles en camino (como en OGame): sin identidad del atacante ni composición, solo coordenadas, hora y número de naves.
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('arrive_at',m.arrive_at,'target_id',m.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=m.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=m.target_id),
+        'ships',(SELECT COALESCE(sum(f.value::bigint),0) FROM jsonb_each_text(m.fleet) f),'conquest',m.conquest) ORDER BY m.arrive_at,m.target_id)
+        FROM nova.attacks m WHERE m.defender_id=e.id AND m.phase='outbound'),'[]'::jsonb) AS incoming,
       (SELECT count(*) FROM nova.explored_systems x WHERE x.empire_id=e.id) AS explored_count,
-      COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',c.origin_id::text,'target_id',c.target_id::text) ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
-      COALESCE((SELECT jsonb_agg(to_jsonb(t) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',t.origin_id::text,'target_id',t.target_id::text) ORDER BY t.arrive_at,t.mission_id) FROM nova.transports t WHERE t.empire_id=e.id AND t.phase<>'done'),'[]'::jsonb) AS transports,
+      COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',c.origin_id::text,'target_id',c.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=c.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=c.target_id)) ORDER BY c.arrive_at,c.mission_id) FROM nova.colonizations c WHERE c.empire_id=e.id AND c.phase IN ('outbound','returning')),'[]'::jsonb) AS colonizations,
+      COALESCE((SELECT jsonb_agg(to_jsonb(t) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',t.origin_id::text,'target_id',t.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=t.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=t.target_id)) ORDER BY t.arrive_at,t.mission_id) FROM nova.transports t WHERE t.empire_id=e.id AND t.phase<>'done'),'[]'::jsonb) AS transports,
+      COALESCE((SELECT jsonb_agg(to_jsonb(r) - 'empire_id' - 'universe_id' || jsonb_build_object('origin_id',r.origin_id::text,'target_id',r.target_id::text,'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=r.origin_id),'target',(SELECT jsonb_build_object('galaxy',tp.galaxy,'system',tp.system_no,'orbit',tp.orbit) FROM nova.planets tp WHERE tp.id=r.target_id)) ORDER BY r.arrive_at,r.mission_id) FROM nova.recycles r WHERE r.empire_id=e.id AND r.phase<>'done'),'[]'::jsonb) AS recycles,
+      -- Expediciones activas: el resultado (outcome) solo existe cuando la flota ya ha explorado.
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('mission_id',x.mission_id,'origin_id',x.origin_id::text,'explore',x.explore,'fleet',x.fleet,'sent',x.sent,
+        'arrive_at',x.arrive_at,'explore_until',x.explore_until,'return_at',x.return_at,'outcome',x.outcome,'phase',x.phase,'fuel',x.fuel,'travel_seconds',x.travel_seconds,
+        'cargo',jsonb_build_object('metal',x.metal,'cristal',x.crystal,'hidrogeno',x.hydrogen),
+        'origin',(SELECT jsonb_build_object('galaxy',op.galaxy,'system',op.system_no,'orbit',op.orbit) FROM nova.planets op WHERE op.id=x.origin_id),
+        'target',jsonb_build_object('galaxy',x.galaxy,'system',x.system_no,'orbit',16)) ORDER BY x.explore_until,x.mission_id)
+        FROM nova.expeditions x WHERE x.empire_id=e.id AND x.phase IN ('outbound','returning')),'[]'::jsonb) AS expeditions,
+      nova.expedition_slots(e.id) AS expedition_slots,
+      nova.tutorial_status(e.id) AS tutorial,
+      nova.moon_status(e.id) AS moons,
       COALESCE((SELECT jsonb_agg(q ORDER BY q.id DESC) FROM (SELECT id,created_at,payload FROM nova.reports WHERE empire_id=e.id ORDER BY id DESC LIMIT 100) q),'[]'::jsonb) AS reports,
       COALESCE((SELECT jsonb_object_agg(r.tech_id,r.level) FROM nova.research r WHERE r.empire_id=e.id),'{}'::jsonb) AS research,
       (SELECT ev.payload FROM nova.events ev WHERE ev.empire_id=e.id AND ev.kind='research' AND ev.completed_at IS NULL) AS research_job,
@@ -178,6 +199,137 @@ def transport_command(conn,empire_id,body):
             raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Transport prerequisites":"Propulsión requerida","Fleet limit":"Límite de flotas","Insufficient ships":"Naves insuficientes","Insufficient resources":"Recursos o combustible insuficientes","Mission not holding":"Misión no está en órbita"}[msg]) from None
         raise
     return 200,{"transport":result}
+
+def recycle_command(conn,empire_id,body):
+    kind=body.get("kind")
+    try:
+        if not isinstance(body.get("requestId"),str):
+            raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        if kind=="unload_recycle":
+            if set(body)!={"kind","requestId","missionId"} or not isinstance(body["missionId"],str):
+                raise ValueError()
+            query="SELECT nova.retry_recycle(%s,%s,%s) AS result"
+            params=(empire_id,rid,uuid.UUID(body["missionId"]))
+        else:
+            if set(body)!={"kind","requestId","planetId","targetId","quantity"}:
+                raise ValueError()
+            def planet(value):
+                if not isinstance(value,str) or not re.fullmatch(r"[1-9][0-9]{0,18}",value) or int(value)>9223372036854775807:
+                    raise ValueError()
+                return int(value)
+            origin,target=planet(body["planetId"]),planet(body["targetId"])
+            q=body["quantity"]
+            if type(q) is not int or not 1<=q<=1000 or origin==target:
+                raise ValueError()
+            query="SELECT nova.queue_recycle(%s,%s,%s,%s,%s) AS result"
+            params=(empire_id,rid,origin,target,q)
+    except (ValueError,TypeError,KeyError):
+        raise ApiError(400,"Orden de reciclaje inválida") from None
+    try:
+        result=conn.execute(query,params).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Planet not found","Mission not found"):
+            raise ApiError(404,"Imperio, planeta o misión no encontrado") from None
+        errors={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Recycle prerequisites":"Propulsión requerida","No debris":"No hay escombros en esas coordenadas","Fleet limit":"Límite de flotas","Insufficient ships":"Recicladores insuficientes","Insufficient resources":"Combustible insuficiente","Mission not holding":"Misión no está en órbita"}
+        if msg in errors:
+            raise ApiError(409,errors[msg]) from None
+        raise
+    return 200,{"recycle":result}
+
+def expedition_command(conn,empire_id,body):
+    try:
+        if set(body)!={"kind","requestId","planetId","galaxy","system","fleet","explore"} or not isinstance(body["requestId"],str):
+            raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        if not isinstance(body["planetId"],str) or not re.fullmatch(r"[1-9][0-9]{0,18}",body["planetId"]) or int(body["planetId"])>9223372036854775807:
+            raise ValueError()
+        g,sy,ex,fleet=body["galaxy"],body["system"],body["explore"],body["fleet"]
+        if type(g) is not int or type(sy) is not int or type(ex) is not int or not 1<=g<=99 or not 1<=sy<=1000 or not 1<=ex<=3:
+            raise ValueError()
+        if not isinstance(fleet,dict) or not fleet or len(fleet)>40 or any(k not in UNIT_IDS or type(v) is not int or not 1<=v<=1000 for k,v in fleet.items()):
+            raise ValueError()
+    except (ValueError,TypeError,KeyError):
+        raise ApiError(400,"Orden de expedición inválida") from None
+    try:
+        result=conn.execute("SELECT nova.queue_expedition(%s,%s,%s,%s,%s,%s,%s) AS result",(empire_id,rid,int(body["planetId"]),g,sy,Jsonb(fleet),ex)).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Planet not found"):
+            raise ApiError(404,"Imperio o planeta no encontrado") from None
+        if msg=="Invalid expedition":
+            raise ApiError(400,"Orden de expedición inválida") from None
+        errors={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Expedition prerequisites":"Propulsión requerida",
+                "Expedition limit":"Límite de expediciones simultáneas (investiga Propulsión para más)","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente"}
+        if msg in errors:
+            raise ApiError(409,errors[msg]) from None
+        raise
+    return 200,{"expedition":result}
+
+PLANET_ID=re.compile(r"[1-9][0-9]{0,18}")
+
+def planet_id(v):
+    if not isinstance(v,str) or not PLANET_ID.fullmatch(v) or int(v)>9223372036854775807:
+        raise ValueError()
+    return int(v)
+
+def moon_command(conn,empire_id,body):
+    kind=body.get("kind")
+    try:
+        if not isinstance(body.get("requestId"),str): raise ValueError()
+        rid=uuid.UUID(body["requestId"])
+        if kind=="moon_build":
+            if set(body)!={"kind","requestId","planetId","facility"} or body["facility"] not in ("base","phalanx","gate"): raise ValueError()
+            sql,args="SELECT nova.queue_moon_build(%s,%s,%s,%s) AS result",(empire_id,rid,planet_id(body["planetId"]),body["facility"])
+        elif kind=="phalanx":
+            g,sy=body.get("galaxy"),body.get("system")
+            if set(body)!={"kind","requestId","planetId","galaxy","system"} or type(g) is not int or type(sy) is not int or not 1<=g<=5 or not 1<=sy<=1000: raise ValueError()
+            sql,args="SELECT nova.phalanx_scan(%s,%s,%s,%s,%s) AS result",(empire_id,rid,planet_id(body["planetId"]),g,sy)
+        else:
+            fleet=body.get("fleet")
+            if set(body)!={"kind","requestId","planetId","targetId","fleet"}: raise ValueError()
+            if not isinstance(fleet,dict) or not fleet or len(fleet)>40 or any(k not in UNIT_IDS or type(v) is not int or not 1<=v<=100000 for k,v in fleet.items()): raise ValueError()
+            a,b=planet_id(body["planetId"]),planet_id(body["targetId"])
+            if a==b: raise ValueError()
+            sql,args="SELECT nova.moon_jump(%s,%s,%s,%s,%s) AS result",(empire_id,rid,a,b,Jsonb(fleet))
+    except (ValueError,TypeError,KeyError):
+        raise ApiError(400,"Orden lunar inválida") from None
+    try:
+        result=conn.execute(sql,args).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Moon not found","Planet not found"):
+            raise ApiError(404,"Imperio o luna no encontrados") from None
+        if msg=="Invalid moon order":
+            raise ApiError(400,"Orden lunar inválida") from None
+        errors={"Request conflict":"Identificador de orden en uso","Moon busy":"La luna ya tiene una mejora en curso","Maximum level":"Nivel máximo alcanzado",
+                "Moon base required":"Necesitas una base lunar de más nivel","Insufficient resources":"Recursos insuficientes en el planeta",
+                "Phalanx required":"Construye primero el sensor phalanx","Phalanx range":"Sistema fuera del alcance del phalanx",
+                "Gate required":"Ambas lunas necesitan salto cuántico","Gate charging":"El salto cuántico se está recargando","Insufficient units":"Naves insuficientes"}
+        if msg in errors:
+            raise ApiError(409,errors[msg]) from None
+        raise
+    return 200,{kind:result}
+
+def tutorial_command(conn,empire_id,body):
+    try:
+        if set(body)!={"kind","requestId","step"} or not isinstance(body["requestId"],str) or type(body["step"]) is not int or not 1<=body["step"]<=12:
+            raise ValueError()
+        uuid.UUID(body["requestId"])
+    except (ValueError,TypeError,KeyError):
+        raise ApiError(400,"Misión de tutorial inválida") from None
+    try:
+        result=conn.execute("SELECT nova.claim_tutorial(%s,%s) AS result",(empire_id,body["step"])).fetchone()["result"]
+    except psycopg.errors.RaiseException as exc:
+        msg=exc.diag.message_primary
+        if msg in ("Empire not found","Planet not found"):
+            raise ApiError(404,"Imperio no encontrado") from None
+        errors={"Tutorial claimed":"Recompensa ya cobrada","Tutorial order":"Completa antes la misión anterior","Tutorial pending":"Objetivo de la misión sin cumplir"}
+        if msg in errors:
+            raise ApiError(409,errors[msg]) from None
+        raise
+    return 200,{"tutorial":result}
 
 def colonization_command(conn,empire_id,body):
     try:
@@ -247,7 +399,7 @@ def attack_command(conn,empire_id,body):
             return int(v)
         origin,target=planet(body["planetId"]),planet(body["targetId"])
         fleet=body["fleet"]
-        if origin==target or not isinstance(fleet,dict) or not fleet or set(fleet)-{"caza","fragata","carguero"} or not set(fleet)&{"caza","fragata"} or any(type(v) is not int or not 1<=v<=1000 for v in fleet.values()) or sum(fleet.values())>1000:
+        if origin==target or not isinstance(fleet,dict) or not fleet or any(not isinstance(k,str) or k not in FLEET_IDS for k in fleet) or any(type(v) is not int or not 1<=v<=1000 for v in fleet.values()) or sum(fleet.values())>1000:
             raise ValueError()
     except (ValueError,TypeError):
         raise ApiError(400,"Orden militar inválida") from None
@@ -259,7 +411,7 @@ def attack_command(conn,empire_id,body):
         msg=exc.diag.message_primary
         if msg in ("Empire not found","Planet not found"):
             raise ApiError(404,"Imperio o planeta no encontrado") from None
-        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Target unavailable":"Objetivo no disponible","Empire protected":"Protección inicial activa","Attack prerequisites":"Tecnología militar requerida","Fleet limit":"Límite de flotas militares","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente","Invalid fleet":"Flota inválida","Conquest requires frigate":"Se requiere una fragata","Homeworld protected":"Planeta natal no conquistable","Diplomatic protection":"Protección diplomática activa"}
+        messages={"Request conflict":"Identificador de orden en uso","Universe not open":"Universo cerrado","Target unavailable":"Objetivo no disponible","Empire protected":"Protección inicial activa","Attack prerequisites":"Tecnología militar requerida","Fleet limit":"Límite de flotas militares","Insufficient ships":"Naves insuficientes","Insufficient resources":"Combustible insuficiente","Invalid fleet":"Flota inválida","Conquest requires frigate":"Se requiere una nave pesada","Homeworld protected":"Planeta natal no conquistable","Diplomatic protection":"Protección diplomática activa"}
         if msg in messages: raise ApiError(409,messages[msg]) from None
         raise
     return 200,{"attack":result}
@@ -379,7 +531,7 @@ def route(env, account, conn):
     if method=="GET" and path=="/v1/features":
         return 200,{"pvp":os.environ.get("NOVA_PVP_ENABLED")=="1","conquest":os.environ.get("NOVA_PVP_ENABLED")=="1" and os.environ.get("NOVA_CONQUEST_ENABLED")=="1","market":os.environ.get("NOVA_MARKET_ENABLED")=="1","alliance":os.environ.get("NOVA_ALLIANCE_ENABLED")=="1","diplomacy":os.environ.get("NOVA_DIPLOMACY_ENABLED")=="1"}
     if method=="GET" and path=="/v1/catalog":
-        return 200,{"technologies":conn.execute("SELECT tech_id,lab,metal,crystal,hydrogen,seconds,prerequisites FROM nova.tech_catalog ORDER BY tech_id").fetchall(),"units":conn.execute("SELECT unit_id,category,yard,metal,crystal,hydrogen,seconds,prerequisites FROM nova.unit_catalog ORDER BY unit_id").fetchall()}
+        return 200,{"technologies":conn.execute("SELECT tech_id,lab,metal,crystal,hydrogen,seconds,prerequisites,max_level,factor::float8 AS factor,time_factor::float8 AS time_factor,effect FROM nova.tech_catalog ORDER BY tech_id").fetchall(),"raceEconomy":conn.execute("SELECT race_id,metal::float8 AS metal,crystal::float8 AS crystal,hydrogen::float8 AS hydrogen,energy::float8 AS energy,demand::float8 AS demand FROM nova.race_economy ORDER BY race_id").fetchall(),"units":conn.execute("SELECT unit_id,category,yard,metal,crystal,hydrogen,seconds,prerequisites,race_id,role,cargo,name,attack,hull,shield,max_per_empire,max_per_planet FROM nova.unit_catalog ORDER BY race_id,unit_id").fetchall()}
     if method=="GET" and path=="/v1/races":
         return 200,{"races":conn.execute("SELECT id,name FROM nova.races WHERE enabled ORDER BY id").fetchall()}
     ar=re.fullmatch(r"/v1/universes/([1-9][0-9]{0,18})/alliance-ranking",path)
@@ -437,10 +589,13 @@ def route(env, account, conn):
         if not conn.execute("SELECT id FROM nova.universes WHERE id=%s AND state='open'",(u,)).fetchone(): raise ApiError(404,"Universo no disponible")
         planets=conn.execute("""SELECT p.id::text AS "planetId",p.orbit,p.planet_type AS type,
           CASE WHEN p.owner_id IS NULL THEN 'free' WHEN e.account_id=%s THEN 'own' ELSE 'occupied' END AS status,
-          EXISTS(SELECT 1 FROM nova.explored_systems x WHERE x.universe_id=p.universe_id AND x.galaxy=p.galaxy AND x.system_no=p.system_no) AS explored
+          EXISTS(SELECT 1 FROM nova.explored_systems x WHERE x.universe_id=p.universe_id AND x.galaxy=p.galaxy AND x.system_no=p.system_no) AS explored,
+          (SELECT m.size_km FROM nova.moons m WHERE m.planet_id=p.id) AS "moonKm"
           FROM nova.planets p LEFT JOIN nova.empires e ON e.id=p.owner_id AND e.universe_id=p.universe_id
           WHERE p.universe_id=%s AND p.galaxy=%s AND p.system_no=%s ORDER BY p.orbit""",(account,u,g,s)).fetchall()
-        return 200,{"planets":planets}
+        debris=conn.execute("""SELECT orbit,metal::text AS metal,crystal::text AS cristal FROM nova.debris_fields
+          WHERE universe_id=%s AND galaxy=%s AND system_no=%s AND metal+crystal>0 ORDER BY orbit""",(u,g,s)).fetchall()
+        return 200,{"planets":planets,"debris":debris}
     if method=="GET" and path=="/v1/me/empires":
         return 200,{"empires":own_empires(conn,account)}
     match=re.fullmatch(r"/v1/empires/([0-9a-fA-F-]{36})/state",path)
@@ -474,6 +629,14 @@ def route(env, account, conn):
             return colonization_command(conn,empire_id,body)
         if kind in ("transport","unload"):
             return transport_command(conn,empire_id,body)
+        if kind in ("recycle","unload_recycle"):
+            return recycle_command(conn,empire_id,body)
+        if kind=="expedition":
+            return expedition_command(conn,empire_id,body)
+        if kind=="tutorial_claim":
+            return tutorial_command(conn,empire_id,body)
+        if kind in ("moon_build","phalanx","moon_jump"):
+            return moon_command(conn,empire_id,body)
         field="buildingId" if kind=="build" else "techId" if kind=="research" else "unitId" if kind=="manufacture" else None
         expected={"requestId","kind","planetId",field}
         if kind=="manufacture": expected.add("quantity")
@@ -484,7 +647,7 @@ def route(env, account, conn):
                 raise ValueError()
             request_id=uuid.UUID(body["requestId"])
             planet_id=int(body["planetId"])
-            allowed=("metal","cristal","hidrogeno","solar","laboratorio","astillero") if kind=="build" else ("propulsion","energia","ingenieria","impulsos","hiperespacio","espionaje","armamento","escudos","blindaje","ia","terraformacion") if kind=="research" else ("arca","sonda","carguero","caza","fragata","torreta","generador-escudo")
+            allowed=("metal","cristal","hidrogeno","solar","laboratorio","astillero") if kind=="build" else ("propulsion","energia","ingenieria","impulsos","hiperespacio","espionaje","armamento","escudos","blindaje","ia","terraformacion") if kind=="research" else UNIT_IDS
             if kind=="manufacture" and (type(body["quantity"]) is not int or not 1<=body["quantity"]<=100):
                 raise ValueError()
             if planet_id>9223372036854775807 or not isinstance(body[field],str) or body[field] not in allowed:
@@ -502,8 +665,8 @@ def route(env, account, conn):
             msg=exc.diag.message_primary
             if msg in ("Empire not found","Planet not found"):
                 raise ApiError(404,"Imperio o planeta no encontrado") from None
-            if msg in ("Request conflict","Construction busy","Maximum level","Insufficient resources","Universe not open","Research busy","Research prerequisites","Research completed","Manufacture busy","Manufacture prerequisites"):
-                raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Construction busy":"Construcción en curso","Maximum level":"Nivel máximo","Insufficient resources":"Recursos insuficientes","Universe not open":"Universo cerrado","Research busy":"Investigación o cola ocupada","Research prerequisites":"Requisitos tecnológicos pendientes","Research completed":"Tecnología ya investigada","Manufacture busy":"Astillero ocupado","Manufacture prerequisites":"Requisitos de fabricación pendientes"}[msg]) from None
+            if msg in ("Request conflict","Construction busy","Maximum level","Insufficient resources","Universe not open","Research busy","Research prerequisites","Research completed","Manufacture busy","Manufacture prerequisites","Unit limit"):
+                raise ApiError(409,{"Request conflict":"Identificador de orden en uso","Construction busy":"Construcción en curso","Maximum level":"Nivel máximo","Insufficient resources":"Recursos insuficientes","Universe not open":"Universo cerrado","Research busy":"Investigación o cola ocupada","Research prerequisites":"Requisitos tecnológicos pendientes","Research completed":"Tecnología ya investigada","Manufacture busy":"Astillero ocupado","Manufacture prerequisites":"Requisitos de fabricación pendientes","Unit limit":"Límite de unidades alcanzado (insignia única por imperio, escudo mayor uno por planeta)"}[msg]) from None
             raise
         return 200,{"construction" if kind=="build" else "research" if kind=="research" else "manufacturing":result}
     if method=="POST" and path=="/v1/empires":

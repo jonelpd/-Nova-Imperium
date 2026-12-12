@@ -43,7 +43,7 @@ try{
   await page.locator(".world-head img").evaluate(img=>img.decode());
   assert.equal(await page.locator(".installation-card").count(),6);
   assert.equal(await page.locator(".installation-card .level-tag").first().innerText(),"Nivel 1");
-  for(const img of await page.locator(".installation-art img").all())await img.evaluate(i=>i.decode());
+  for(const img of await page.locator(".installation-art img").all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
   for(const a of await page.locator(".command-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1);}
   await page.getByRole("link",{name:"Investigación",exact:true}).click();
   assert.equal(new URL(page.url()).hash,"#research-panel");
@@ -54,7 +54,7 @@ try{
   assert.equal(await page.locator(".orbit-tag").first().innerText(),"Órbita 3");
   assert.equal(await page.locator(".ownership-own").count(),1);
   assert.equal(await page.locator(".ownership-free").count(),1);
-  for(const img of await page.locator(".sector-art img").all())await img.evaluate(i=>i.decode());
+  for(const img of await page.locator(".sector-art img").all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:"visual-online-command-"+width+".png",fullPage:true});
   await page.getByRole("button",{name:"Sistema siguiente"}).click();

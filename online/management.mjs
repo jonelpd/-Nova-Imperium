@@ -11,6 +11,15 @@ export function catalogCost(item,quantity=1){
  if(!item||!Number.isInteger(quantity)||quantity<1||quantity>100)return null;
  return {metal:item.metal*quantity,cristal:item.crystal*quantity,hidrogeno:item.hydrogen*quantity};
 }
+// Alpha 1.3: siguiente nivel de una tecnología (misma fórmula que nova.research_cost en el servidor).
+export function researchStep(item,level){
+ const lv=Number(level)||0,max=Number(item?.max_level)||1;
+ if(!item||!Number.isInteger(lv)||lv<0)return null;
+ if(lv>=max)return {level:lv,max,next:null};
+ const f=Number(item.factor)||2,tf=Number(item.time_factor)||1.5,k=f**lv;
+ return {level:lv,max,next:lv+1,lab:item.lab+Math.floor(lv/2),seconds:Math.round(item.seconds*tf**lv),
+  cost:{metal:Math.ceil(item.metal*k),cristal:Math.ceil(item.crystal*k),hidrogeno:Math.ceil(item.hydrogen*k)}};
+}
 export function canAfford(resources,cost){return !!cost&&Object.keys(cost).every(k=>Number(resources[k])>=cost[k]);}
 export function projectProgress(job,serverTime,elapsedMs){
  const due=Date.parse(job?.dueAt),duration=Number(job?.durationSeconds)*1000,now=Date.parse(serverTime)+Math.max(0,elapsedMs);

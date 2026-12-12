@@ -82,7 +82,7 @@ class NPCTests(unittest.TestCase):
             c.execute("UPDATE nova.npc_schedule SET next_at=now() WHERE empire_id=%s",(eid,))
         process_npcs(factory,False)
         with psycopg.connect(URL) as c:
-            self.assertEqual(c.execute("SELECT quantity FROM nova.inventory WHERE planet_id=%s AND unit_id='torreta'",(pid,)).fetchone()[0],1)
+            self.assertEqual(c.execute("SELECT quantity FROM nova.inventory WHERE planet_id=%s AND unit_id=nova.race_unit(%s,'defensa_ataque')",(pid,eid)).fetchone()[0],1)
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
