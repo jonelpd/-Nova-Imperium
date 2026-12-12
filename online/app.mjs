@@ -4,7 +4,7 @@ import {nextRefreshDelay,liveNotices} from "./live.mjs?v=1";
 import {moonView,moonNames,jumpTargets,phalanxLines,drawMoon} from "./moons.mjs?v=1";
 import {tutorialView,tutorialNotices,rewardLabel,TUTORIAL_STEPS} from "./tutorial.mjs?v=1";
 import {EXPLORE_LEVELS,expeditionStory,expeditionArt,expeditionPhase,phaseProgress,PHASE_LABEL,flightLog,expeditionFuel,deepSpaceDistance} from "./expeditions.mjs?v=1";
-import config from "./config.mjs";
+import config from "./config.mjs?v=2";
 import {configReady,createClient} from "./client.mjs";
 import {planBattle,openReplay,outcomeLabel} from "./replay.mjs?v=1";
 import {buildingCost,catalogCost,researchStep,canAfford,projectProgress,createPendingOrder,orderJournal} from "./management.mjs";
