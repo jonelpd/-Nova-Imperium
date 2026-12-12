@@ -26,12 +26,15 @@ export function createClient(config,fetcher=globalThis.fetch){
     if(typeof r?.access_token!=="string"||!r.access_token||!Number.isFinite(r.expires_in)||r.expires_in<=0||!r.user?.email_confirmed_at||r.user?.is_anonymous)throw new RequestError(403);
     token=r.access_token;expires=Date.now()+r.expires_in*1000;
   }
-  async function signup(email,password,returnTo){
+  async function signup(email,password,returnTo,nickname){
     // Verification is configured in the provider. Never use a signup response as a session.
     // returnTo: page the verification e-mail links back to (must be https, no credentials, no fragment).
     let query="";
     if(returnTo!==undefined){const u=new URL(returnTo);if(u.protocol!=="https:"||u.username||u.password||u.hash)throw new Error("Invalid return URL");query="?redirect_to="+encodeURIComponent(u.href);}
-    await request(auth+"/auth/v1/signup"+query,{apikey:config.publishableKey},{email,password});
+    // NovaRise accounts carry a hero nickname (3–32 chars), required by the shared account platform.
+    const body={email,password};
+    if(nickname!==undefined){const n=String(nickname).trim();if(Array.from(n).length<3||Array.from(n).length>32||/[\u0000-\u001f\u007f]/.test(n))throw new Error("Invalid nickname");body.data={nickname:n};}
+    await request(auth+"/auth/v1/signup"+query,{apikey:config.publishableKey},body);
   }
   async function logout(){
     const t=token;clear();

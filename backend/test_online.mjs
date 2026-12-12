@@ -421,3 +421,12 @@ test("el registro devuelve al juego tras verificar el correo y rechaza destinos 
   for(const bad of ["http://example.invalid/","https://u:p@example.invalid/","https://example.invalid/#x","javascript:alert(1)"])await assert.rejects(c.signup("a@b.invalid","x".repeat(12),bad));
   assert.equal(urls.length,2);
 });
+
+test("el registro envía el apodo de NovaRise y valida su longitud",async()=>{
+  const bodies=[];const c=createClient(good,async(url,init)=>{bodies.push(JSON.parse(init.body));return response({});});
+  await c.signup("user@example.invalid","test-password-long",undefined,"  Comandante Orion ");
+  assert.deepEqual(bodies[0].data,{nickname:"Comandante Orion"});
+  await c.signup("user@example.invalid","test-password-long");assert.equal(bodies[1].data,undefined);
+  for(const bad of ["ab","x".repeat(33),"a\u0000bc"])await assert.rejects(c.signup("a@b.invalid","x".repeat(12),undefined,bad));
+  assert.equal(bodies.length,2);
+});
